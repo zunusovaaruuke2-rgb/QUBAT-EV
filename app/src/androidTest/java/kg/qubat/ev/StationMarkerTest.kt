@@ -78,12 +78,12 @@ class StationMarkerTest {
         requireNotNull(marker(map,site).icon).bitmap.sameAs(stationMarker(site,selected))
     }
     private fun capture(name:String) = saveNativeCalendarPreview(name.removeSuffix(".png"))
-    private fun saveMatrix(bitmap:Bitmap) {
+    private fun saveMatrix(bitmap:Bitmap,name:String="map-marker-counts.png") {
         val bytes=java.io.ByteArrayOutputStream().use{stream->
             bitmap.compress(Bitmap.CompressFormat.PNG,100,stream);stream.toByteArray()
         }
         chargeShell("mkdir -p /data/local/tmp/qubat-charging")
-        val pipes=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommandRw("dd of=/data/local/tmp/qubat-charging/map-marker-counts.png")
+        val pipes=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommandRw("dd of=/data/local/tmp/qubat-charging/$name")
         android.os.ParcelFileDescriptor.AutoCloseOutputStream(pipes[1]).use{it.write(bytes)}
         android.os.ParcelFileDescriptor.AutoCloseInputStream(pipes[0]).use{it.readBytes()}
     }
@@ -123,7 +123,11 @@ class StationMarkerTest {
         val a=DemoData.stations.first()
         compose.waitUntil(5000){iconMatches(map,a,false)}
         // Let asynchronous native map tiles finish before taking the device screenshot.
-        SystemClock.sleep(2000)
+        SystemClock.sleep(15000)
+        var snapshot:Bitmap?=null
+        compose.runOnIdle{map.snapshot{snapshot=it}}
+        compose.waitUntil(15000){snapshot!=null}
+        saveMatrix(requireNotNull(snapshot),"map-native-snapshot.png")
         capture("map-markers-normal.png")
         val ids=compose.runOnIdle{map.annotations.map{it.id}.sorted()}
         val point=compose.runOnIdle{map.projection.toScreenLocation(LatLng(a.point.lat,a.point.lon))}
