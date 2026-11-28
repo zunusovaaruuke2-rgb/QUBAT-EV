@@ -462,3 +462,36 @@ features/map/ConnectorMarker.kt — рисунок одного маркера.
 Focused map preview — быстрый прогон того же StationMarkerTest и выгрузка
 настоящих снимков. PNG сохраняются через проверенный shell-канал /data/local/tmp,
 чтобы их не удалял последующий перезапуск/переустановка приложения.
+
+### Итог проверки 1.16.2 (28.11.2026)
+
+Проверенный код приложения: 32640b3677eca630822afbd88b5f7acd5577bfec.
+Полный CI: https://github.com/zunusovaaruuke2-rgb/QUBAT-EV/actions/runs/46185797498
+Успешны assembleDebug, assembleRelease, testDebugUnitTest, lintDebug,
+assembleDebugAndroidTest и connectedDebugAndroidTest (12 сценариев, без ошибок).
+Оптимизированный APK прошёл 5 основных экранов, 60 свайпов, обе темы и сохранение
+тарифа после реального перезапуска процесса. Сценарии двух автомобилей сохранены.
+
+Установочный ZIP: https://github.com/zunusovaaruuke2-rgb/QUBAT-EV/actions/runs/46185797498/artifacts/15279474337
+Артефакт QUBAT-EV-verified-apk, внутри app-release.apk, версия 1.16.2-demo (34).
+SHA-256 ZIP: 47142be486fe080faff12c3d8f3ce93e588bcd709cde38186b7ba7d074e25892
+
+Дополнительный снимок того же приложения на эмуляторе 1080×1920 / 440 dpi:
+https://github.com/zunusovaaruuke2-rgb/QUBAT-EV/actions/runs/46186271850
+Focused StationMarkerTest прошёл, включая проверку реальных цветных пикселей.
+Положение камеры для снимка задаётся только тестом (zoom 7), начальная камера
+приложения не менялась. Никакого отдельного демонстрационного приложения нет.
+Тестовый commit 3d10d3d524ffee6695312333f3edf5c34d81b210 меняет только тест/CI;
+код APK совпадает с проверенным выше commit.
+
+Настоящие PNG, без дорисовки интерфейса:
+- docs/screenshots/markers-1.16.2/map-normal.png
+- docs/screenshots/markers-1.16.2/map-selected.png
+- docs/screenshots/markers-1.16.2/map-counts.png (матрица Android Canvas renderer).
+
+Маркеры рисуются в обеих существующих ветках карты. Google Maps с ключом
+компилируется, визуальный прогон выполнен для используемой MapLibre ветки.
+Полноценный источник брони в текущей демо-модели отсутствует; поддержка оранжевой
+отрисовки проверена на типизированных входных статусах, не на реальном сервере.
+Последующий commit сохраняет только документацию/снимки/уже проверенные настройки
+тестового превью и не пересобирает APK.
