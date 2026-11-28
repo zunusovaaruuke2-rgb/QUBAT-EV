@@ -136,6 +136,9 @@ class StationMarkerTest {
         compose.waitUntil(10000){compose.runOnIdle{overlay().markerIdentities().size==DemoData.stations.size}}
         val a=DemoData.stations.first()
         compose.waitUntil(5000){iconMatches(map,a,false)}
+        if(InstrumentationRegistry.getArguments().getString("qubatWidePreview")=="true") {
+            compose.runOnIdle{map.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(LatLng(42.5,74.7),7.0))}
+        }
         // Let asynchronous native map tiles finish before taking the device screenshot.
         SystemClock.sleep(2000)
         compose.waitUntil(10000){visibleMarkerPixels()}
