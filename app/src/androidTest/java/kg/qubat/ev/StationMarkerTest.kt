@@ -122,6 +122,8 @@ class StationMarkerTest {
         compose.waitUntil(10000){compose.runOnIdle{map.annotations.size==DemoData.stations.size}}
         val a=DemoData.stations.first()
         compose.waitUntil(5000){iconMatches(map,a,false)}
+        // Let asynchronous native map tiles finish before taking the device screenshot.
+        SystemClock.sleep(2000)
         capture("map-markers-normal.png")
         val ids=compose.runOnIdle{map.annotations.map{it.id}.sorted()}
         val point=compose.runOnIdle{map.projection.toScreenLocation(LatLng(a.point.lat,a.point.lon))}
