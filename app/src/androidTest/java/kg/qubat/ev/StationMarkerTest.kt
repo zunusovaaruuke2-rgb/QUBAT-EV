@@ -77,9 +77,15 @@ class StationMarkerTest {
     private fun iconMatches(map:MapLibreMap,site:Station,selected:Boolean):Boolean=compose.runOnIdle{
         requireNotNull(marker(map,site).icon).bitmap.sameAs(stationMarker(site,selected))
     }
-    private fun capture(name:String) {
-        val dir=File(compose.activity.getExternalFilesDir(null),"partner-preview").apply{mkdirs()}
-        File(dir,name).outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
+    private fun capture(name:String) = saveChargePreview(compose,name.removeSuffix(".png"))
+    private fun saveMatrix(bitmap:Bitmap) {
+        val bytes=java.io.ByteArrayOutputStream().use{stream->
+            bitmap.compress(Bitmap.CompressFormat.PNG,100,stream);stream.toByteArray()
+        }
+        chargeShell("mkdir -p /data/local/tmp/qubat-charging")
+        val pipes=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommandRw("dd of=/data/local/tmp/qubat-charging/map-marker-counts.png")
+        android.os.ParcelFileDescriptor.AutoCloseOutputStream(pipes[1]).use{it.write(bytes)}
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(pipes[0]).use{it.readBytes()}
     }
     private fun rendererMatrix() {
         val counts=listOf(1,2,4,6,8,10,12,16,20,32,64)
@@ -107,8 +113,7 @@ class StationMarkerTest {
             canvas.drawBitmap(selected,320f,row*174f+10,null)
             canvas.drawBitmap(renderConnectorMarker(List(count){MarkerAvailability.UNAVAILABLE}),505f,row*174f+10,null)
         }
-        val dir=File(compose.activity.getExternalFilesDir(null),"partner-preview").apply{mkdirs()}
-        File(dir,"map-marker-counts.png").outputStream().use{sheet.compress(Bitmap.CompressFormat.PNG,100,it)}
+        saveMatrix(sheet)
     }
     @Test fun physicalSegmentsSelectionAnimationAndLiveStatusUpdates() {
         rendererMatrix()
