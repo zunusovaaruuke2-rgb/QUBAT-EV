@@ -3,6 +3,7 @@ on:
   push:
     branches: [feat/map-connector-markers]
     paths:
+      - app/src/main/java/kg/qubat/ev/features/map/**
       - app/src/androidTest/java/kg/qubat/ev/StationMarkerTest.kt
       - .github/workflows/map-preview.yml
 permissions:

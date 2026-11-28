@@ -2,9 +2,6 @@
 
 package kg.qubat.ev
 
-import android.animation.ValueAnimator
-import android.view.animation.AccelerateDecelerateInterpolator
-import kotlin.math.abs
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -33,8 +30,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.maplibre.android.MapLibre
-import org.maplibre.android.annotations.IconFactory
-import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -60,14 +55,7 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
     var viewport by remember { mutableStateOf("Карта загружается") }
     var ready by remember { mutableStateOf(false) }
     var loadError by remember {mutableStateOf(false)}
-    val icons=remember {object:LinkedHashMap<String,org.maplibre.android.annotations.Icon>(32,.75f,true) {
-        override fun removeEldestEntry(eldest:MutableMap.MutableEntry<String,org.maplibre.android.annotations.Icon>?)=size>64
-    }}
-    val markers=remember {mutableMapOf<String,org.maplibre.android.annotations.Marker>()}
-    val markerKeys=remember {mutableMapOf<String,String>()}
-    val markerProgress=remember {mutableMapOf<String,Float>()}
-    val markerAnimations=remember {mutableMapOf<String,ValueAnimator>()}
-    var renderedStyle by remember {mutableStateOf<Style?>(null)}
+    val markerOverlay=remember {StationMarkerOverlay(context)}
     val mapView=remember {
         MapLibre.getInstance(context)
         MapView(context).also { view ->
@@ -85,6 +73,9 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
                     val centre=native.projection.fromScreenLocation(PointF(view.width/2f,view.height/2f))
                     viewport=String.format(Locale.ROOT,"Масштаб %.1f; %.3f, %.3f",native.zoom,centre.latitude,centre.longitude)
                 }
+                markerOverlay.map=native
+                native.addOnCameraMoveListener {markerOverlay.invalidate()}
+                native.addOnCameraIdleListener {markerOverlay.invalidate()}
                 map=native
                 viewport="Масштаб 5.0; 41.500, 74.700"
 
@@ -119,67 +110,12 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
             owner.lifecycle.removeObserver(observer);context.unregisterComponentCallbacks(memory)
             if(resumed) mapView.onPause()
             if(started) mapView.onStop()
-            markerAnimations.values.toList().forEach{it.cancel()};markerAnimations.clear()
+            markerOverlay.dispose()
             mapView.onDestroy()
         }
     }
-    LaunchedEffect(map,stations,selectedId,ready,language) {
-        val native=map ?: return@LaunchedEffect
-        if(!ready) {
-            markerAnimations.values.toList().forEach{it.cancel()};markerAnimations.clear()
-            return@LaunchedEffect
-        }
-        if(renderedStyle!==native.style) {
-            markerAnimations.values.toList().forEach{it.cancel()};markerAnimations.clear()
-            markers.values.forEach {native.removeMarker(it)}
-            markers.clear();markerKeys.clear();markerProgress.clear();renderedStyle=native.style
-        }
-        val ids=stations.mapTo(hashSetOf()) {it.id}
-        markers.keys.filter {it !in ids}.toList().forEach {id->
-            markerAnimations.remove(id)?.cancel();markerProgress.remove(id)
-            markers.remove(id)?.let {native.removeMarker(it)};markerKeys.remove(id)
-        }
-        stations.forEach {station->
-            val target=if(station.id==selectedId)1f else 0f
-            val key="${stationMarkerKey(station,station.id==selectedId)}:${station.point}:${language.code}"
-            if(markerKeys[station.id]!=key) {
-                markerAnimations.remove(station.id)?.cancel()
-                val from=markerProgress[station.id]?:0f
-                fun icon(progress:Float):org.maplibre.android.annotations.Icon {
-                    val frame=markerFrame(progress)
-                    val iconKey="${markerStatusKey(station)}:$frame"
-                    return icons.getOrPut(iconKey) {
-                        IconFactory.getInstance(context).fromBitmap(stationMarker(station,frame.toFloat()/MARKER_ANIMATION_FRAMES))
-                    }
-                }
-                val marker=markers[station.id]?:native.addMarker(MarkerOptions()
-                    .position(LatLng(station.point.lat,station.point.lon))
-                    .title(localize("ДЕМО · ${station.city}")).icon(icon(from))).also{markers[station.id]=it}
-                marker.position=LatLng(station.point.lat,station.point.lon)
-                marker.title=localize("ДЕМО · ${station.city}")
-                marker.icon=icon(from)
-                markerKeys[station.id]=key
-                if(abs(from-target)>.001f) {
-                    val animation=ValueAnimator.ofFloat(from,target)
-                    animation.duration=MARKER_ANIMATION_MS
-                    animation.interpolator=AccelerateDecelerateInterpolator()
-                    var lastFrame=markerFrame(from)
-                    animation.addUpdateListener {animator->
-                        val progress=animator.animatedValue as Float
-                        markerProgress[station.id]=progress
-                        val frame=markerFrame(progress)
-                        if(frame!=lastFrame && markers[station.id]===marker && renderedStyle===native.style) {
-                            marker.icon=icon(progress);lastFrame=frame
-                        }
-                    }
-                    markerAnimations[station.id]=animation
-                    animation.start()
-                } else {
-                    markerProgress[station.id]=target
-                    marker.icon=icon(target)
-                }
-            }
-        }
+    LaunchedEffect(map,stations,selectedId,ready) {
+        if(map!=null && ready) markerOverlay.update(stations,selectedId)
     }
     LaunchedEffect(map,ready,location) {
         val style=map?.style ?: return@LaunchedEffect
@@ -201,7 +137,12 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
         previousZoom=zoomRequest
     }
     Box(modifier) {
-        AndroidView(factory={mapView},modifier=Modifier.fillMaxSize().testTag("world-map").semantics {contentDescription=localize("Карта мира");stateDescription=localize(viewport+if(ready) " · карта загружена" else " · ожидание сети")})
+        AndroidView(factory={
+            android.widget.FrameLayout(context).apply {
+                addView(mapView,android.widget.FrameLayout.LayoutParams(-1,-1))
+                addView(markerOverlay,android.widget.FrameLayout.LayoutParams(-1,-1))
+            }
+        },modifier=Modifier.fillMaxSize().testTag("world-map").semantics {contentDescription=localize("Карта мира");stateDescription=localize(viewport+if(ready) " · карта загружена" else " · ожидание сети")})
         // Compose owns touch recognition; native projection/camera own the geographic transform.
         Box(Modifier.matchParentSize()
             .pointerInput(map) {

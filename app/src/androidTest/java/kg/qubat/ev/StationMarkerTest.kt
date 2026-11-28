@@ -72,12 +72,26 @@ class StationMarkerTest {
         compose.waitUntil(10000){map!=null}
         return view to requireNotNull(map)
     }
-    private fun marker(map:MapLibreMap,site:Station)=map.annotations.filterIsInstance<Marker>()
-        .first{abs(it.position.latitude-site.point.lat)<.000001 && abs(it.position.longitude-site.point.lon)<.000001}
+    private fun overlay()=requireNotNull(findStationMarkerOverlay(compose.activity.window.decorView))
     private fun iconMatches(map:MapLibreMap,site:Station,selected:Boolean):Boolean=compose.runOnIdle{
-        requireNotNull(marker(map,site).icon).bitmap.sameAs(stationMarker(site,selected))
+        overlay().bitmapFor(site.id)?.sameAs(stationMarker(site,selected))==true
     }
-    private fun capture(name:String) = saveNativeCalendarPreview(name.removeSuffix(".png"))
+    private fun capture(name:String) {
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        SystemClock.sleep(350)
+        saveNativeCalendarPreview(name.removeSuffix(".png"))
+    }
+    private fun visibleMarkerPixels():Boolean {
+        val screenshot=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        var count=0
+        for(y in 0 until screenshot.height step 2)for(x in 0 until screenshot.width step 2) {
+            val color=screenshot.getPixel(x,y)
+            if(color==MarkerAvailability.FREE.argb || color==MarkerAvailability.OCCUPIED.argb)count++
+        }
+        screenshot.recycle()
+        return count>25
+    }
     private fun saveMatrix(bitmap:Bitmap,name:String="map-marker-counts.png") {
         val bytes=java.io.ByteArrayOutputStream().use{stream->
             bitmap.compress(Bitmap.CompressFormat.PNG,100,stream);stream.toByteArray()
@@ -119,17 +133,14 @@ class StationMarkerTest {
         rendererMatrix()
         compose.waitUntil(10000){compose.onAllNodesWithTag("launch-splash").fetchSemanticsNodes().isEmpty()}
         val (view,map)=nativeMap()
-        compose.waitUntil(10000){compose.runOnIdle{map.annotations.size==DemoData.stations.size}}
+        compose.waitUntil(10000){compose.runOnIdle{overlay().markerIdentities().size==DemoData.stations.size}}
         val a=DemoData.stations.first()
         compose.waitUntil(5000){iconMatches(map,a,false)}
         // Let asynchronous native map tiles finish before taking the device screenshot.
-        SystemClock.sleep(15000)
-        var snapshot:Bitmap?=null
-        compose.runOnIdle{map.snapshot{snapshot=it}}
-        compose.waitUntil(15000){snapshot!=null}
-        saveMatrix(requireNotNull(snapshot),"map-native-snapshot.png")
+        SystemClock.sleep(2000)
+        compose.waitUntil(10000){visibleMarkerPixels()}
         capture("map-markers-normal.png")
-        val ids=compose.runOnIdle{map.annotations.map{it.id}.sorted()}
+        val ids=compose.runOnIdle{overlay().markerIdentities()}
         val point=compose.runOnIdle{map.projection.toScreenLocation(LatLng(a.point.lat,a.point.lon))}
         val density=compose.activity.resources.displayMetrics.density
         val started=SystemClock.uptimeMillis()
@@ -137,7 +148,7 @@ class StationMarkerTest {
         compose.waitUntil(10000){compose.onAllNodesWithTag("map-station-card").fetchSemanticsNodes().isNotEmpty()}
         compose.waitUntil(5000){iconMatches(map,a,true)}
         println("QUBAT_MARKER selection final after ${SystemClock.uptimeMillis()-started} ms including gesture/card/test synchronization; animation duration=${MARKER_ANIMATION_MS}")
-        compose.runOnIdle{assertEquals(ids,map.annotations.map{it.id}.sorted())}
+        compose.runOnIdle{assertEquals(ids,overlay().markerIdentities())}
         capture("map-markers-selected.png")
 
         // Exercise the existing map with controlled connector updates, not another app or renderer.
@@ -150,24 +161,24 @@ class StationMarkerTest {
         }}
         compose.waitForIdle()
         val (_,live)=nativeMap()
-        compose.waitUntil(10000){compose.runOnIdle{live.annotations.size==2}}
+        compose.waitUntil(10000){compose.runOnIdle{overlay().markerIdentities().size==2}}
         val b=sites[1]
         compose.waitUntil(5000){iconMatches(live,a,true)}
-        val liveIds=compose.runOnIdle{live.annotations.map{it.id}.sorted()}
+        val liveIds=compose.runOnIdle{overlay().markerIdentities()}
         compose.runOnIdle{selected=b.id}
         compose.waitUntil(5000){iconMatches(live,a,false)&&iconMatches(live,b,true)}
-        val untouched=compose.runOnIdle{requireNotNull(marker(live,b).icon)}
+        val untouched=compose.runOnIdle{requireNotNull(overlay().bitmapFor(b.id))}
         val changed=a.copy(chargers=a.chargers.mapIndexed{i,unit->
             if(i!=0)unit else unit.copy(connectors=unit.connectors.mapIndexed{j,port->if(j==0)port.copy(state=ConnectorState.CHARGING)else port})
         })
         compose.runOnIdle{sites=listOf(changed,b)}
         compose.waitUntil(5000){iconMatches(live,changed,false)}
-        compose.runOnIdle{assertSame(untouched,marker(live,b).icon);assertEquals(liveIds,live.annotations.map{it.id}.sorted())}
+        compose.runOnIdle{assertSame(untouched,overlay().bitmapFor(b.id));assertEquals(liveIds,overlay().markerIdentities())}
         // Interrupt an in-flight transition and verify no old frame can overwrite its final target.
         compose.runOnIdle{selected=changed.id}
         SystemClock.sleep(35)
         compose.runOnIdle{selected=b.id}
         compose.waitUntil(5000){iconMatches(live,changed,false)&&iconMatches(live,b,true)}
-        compose.runOnIdle{assertEquals(liveIds,live.annotations.map{it.id}.sorted())}
+        compose.runOnIdle{assertEquals(liveIds,overlay().markerIdentities())}
     }
 }
