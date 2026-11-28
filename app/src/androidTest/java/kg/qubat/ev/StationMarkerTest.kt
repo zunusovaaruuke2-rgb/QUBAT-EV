@@ -77,7 +77,7 @@ class StationMarkerTest {
     private fun iconMatches(map:MapLibreMap,site:Station,selected:Boolean):Boolean=compose.runOnIdle{
         requireNotNull(marker(map,site).icon).bitmap.sameAs(stationMarker(site,selected))
     }
-    private fun capture(name:String) = saveChargePreview(compose,name.removeSuffix(".png"))
+    private fun capture(name:String) = saveNativeCalendarPreview(name.removeSuffix(".png"))
     private fun saveMatrix(bitmap:Bitmap) {
         val bytes=java.io.ByteArrayOutputStream().use{stream->
             bitmap.compress(Bitmap.CompressFormat.PNG,100,stream);stream.toByteArray()
