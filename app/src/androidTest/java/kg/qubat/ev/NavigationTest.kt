@@ -95,13 +95,13 @@ class NavigationTest {
             fun zoom()=compose.runOnIdle {nativeMap!!.zoom}
             fun centre()=compose.runOnIdle {nativeMap!!.projection.fromScreenLocation(PointF(nativeView.width/2f,nativeView.height/2f))}
             step("Карта показывает аппараты и разъёмы") {
-                compose.waitUntil(10000) {compose.runOnIdle {nativeMap!!.annotations.size==DemoData.stations.size}}
-                val markerIds=compose.runOnIdle {nativeMap!!.annotations.map {it.id}.sorted()}
+                compose.waitUntil(10000) {compose.runOnIdle {findStationMarkerOverlay(compose.activity.window.decorView)!!.markerIdentities().size==DemoData.stations.size}}
+                val markerIds=compose.runOnIdle {findStationMarkerOverlay(compose.activity.window.decorView)!!.markerIdentities()}
                 val pixel=compose.runOnIdle {val p=DemoData.stations.first().point;nativeMap!!.projection.toScreenLocation(org.maplibre.android.geometry.LatLng(p.lat,p.lon))}
                 val markerOffset=20*compose.activity.resources.displayMetrics.density
                 map.performTouchInput {click(Offset(pixel.x,pixel.y-markerOffset))}
                 compose.waitUntil(10000) {compose.onAllNodesWithTag("map-station-card").fetchSemanticsNodes().isNotEmpty()}
-                compose.runOnIdle {check(markerIds==nativeMap!!.annotations.map {it.id}.sorted()) {"Selecting a station recreated map markers"}}
+                compose.runOnIdle {check(markerIds==findStationMarkerOverlay(compose.activity.window.decorView)!!.markerIdentities()) {"Selecting a station recreated map markers"}}
                 compose.onNodeWithTag("port-number-demo-bishkek-unit-1-port-1",useUnmergedTree=true).assertTextEquals("1").assertIsDisplayed()
                 compose.onNodeWithTag("port-number-demo-bishkek-unit-1-port-2",useUnmergedTree=true).assertTextEquals("2").assertIsDisplayed()
                 compose.onNodeWithTag("apparatus-demo-bishkek-unit-1").performSemanticsAction(SemanticsActions.OnClick) {it()}

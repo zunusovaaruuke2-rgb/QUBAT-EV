@@ -30,8 +30,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.maplibre.android.MapLibre
-import org.maplibre.android.annotations.IconFactory
-import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -57,12 +55,7 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
     var viewport by remember { mutableStateOf("Карта загружается") }
     var ready by remember { mutableStateOf(false) }
     var loadError by remember {mutableStateOf(false)}
-    val icons=remember {object:LinkedHashMap<String,org.maplibre.android.annotations.Icon>(32,.75f,true) {
-        override fun removeEldestEntry(eldest:MutableMap.MutableEntry<String,org.maplibre.android.annotations.Icon>?)=size>64
-    }}
-    val markers=remember {mutableMapOf<String,org.maplibre.android.annotations.Marker>()}
-    val markerKeys=remember {mutableMapOf<String,String>()}
-    var renderedStyle by remember {mutableStateOf<Style?>(null)}
+    val markerOverlay=remember {StationMarkerOverlay(context)}
     val mapView=remember {
         MapLibre.getInstance(context)
         MapView(context).also { view ->
@@ -80,6 +73,9 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
                     val centre=native.projection.fromScreenLocation(PointF(view.width/2f,view.height/2f))
                     viewport=String.format(Locale.ROOT,"Масштаб %.1f; %.3f, %.3f",native.zoom,centre.latitude,centre.longitude)
                 }
+                markerOverlay.map=native
+                native.addOnCameraMoveListener {markerOverlay.invalidate()}
+                native.addOnCameraIdleListener {markerOverlay.invalidate()}
                 map=native
                 viewport="Масштаб 5.0; 41.500, 74.700"
 
@@ -114,29 +110,12 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
             owner.lifecycle.removeObserver(observer);context.unregisterComponentCallbacks(memory)
             if(resumed) mapView.onPause()
             if(started) mapView.onStop()
+            markerOverlay.dispose()
             mapView.onDestroy()
         }
     }
-    LaunchedEffect(map,stations,selectedId,ready,language) {
-        val native=map ?: return@LaunchedEffect
-        if(!ready) return@LaunchedEffect
-        if(renderedStyle!==native.style) {
-            markers.values.forEach {native.removeMarker(it)}
-            markers.clear();markerKeys.clear();renderedStyle=native.style
-        }
-        val ids=stations.mapTo(hashSetOf()) {it.id}
-        markers.keys.filter {it !in ids}.forEach {id->markers.remove(id)?.let {native.removeMarker(it)};markerKeys.remove(id)}
-        stations.forEach {station->
-            val iconKey=stationMarkerKey(station,station.id==selectedId)
-            val key="$iconKey:${station.point}:${station.availableConnectors}:${language.code}"
-            if(markerKeys[station.id]!=key) {
-                val icon=icons.getOrPut(iconKey) {IconFactory.getInstance(context).fromBitmap(stationMarker(station,station.id==selectedId))}
-                val existing=markers[station.id]
-                if(existing==null) markers[station.id]=native.addMarker(MarkerOptions().position(LatLng(station.point.lat,station.point.lon)).title(localize("ДЕМО · ${station.city}")).icon(icon))
-                else {existing.icon=icon;if(existing.position.latitude!=station.point.lat || existing.position.longitude!=station.point.lon)existing.position=LatLng(station.point.lat,station.point.lon);existing.title=localize("ДЕМО · ${station.city}")}
-                markerKeys[station.id]=key
-            }
-        }
+    LaunchedEffect(map,stations,selectedId,ready) {
+        if(map!=null && ready) markerOverlay.update(stations,selectedId)
     }
     LaunchedEffect(map,ready,location) {
         val style=map?.style ?: return@LaunchedEffect
@@ -158,7 +137,12 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
         previousZoom=zoomRequest
     }
     Box(modifier) {
-        AndroidView(factory={mapView},modifier=Modifier.fillMaxSize().testTag("world-map").semantics {contentDescription=localize("Карта мира");stateDescription=localize(viewport+if(ready) " · карта загружена" else " · ожидание сети")})
+        AndroidView(factory={
+            android.widget.FrameLayout(context).apply {
+                addView(mapView,android.widget.FrameLayout.LayoutParams(-1,-1))
+                addView(markerOverlay,android.widget.FrameLayout.LayoutParams(-1,-1))
+            }
+        },modifier=Modifier.fillMaxSize().testTag("world-map").semantics {contentDescription=localize("Карта мира");stateDescription=localize(viewport+if(ready) " · карта загружена" else " · ожидание сети")})
         // Compose owns touch recognition; native projection/camera own the geographic transform.
         Box(Modifier.matchParentSize()
             .pointerInput(map) {
@@ -177,24 +161,6 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
             }
             .pointerInput(map,stations,selectedId) {
                 detectTapGestures(
-                    onPress={ point ->
-                        val native=map ?: return@detectTapGestures
-                        val station=stations.minByOrNull { s ->
-                            val pos=native.projection.toScreenLocation(LatLng(s.point.lat,s.point.lon))
-                            (Offset(pos.x,pos.y-26*density)-point).getDistance()
-                        }
-                        val marker=station?.let {markers[it.id]}
-                        if(station!=null && marker!=null) {
-                            val pos=native.projection.toScreenLocation(LatLng(station.point.lat,station.point.lon))
-                            if((Offset(pos.x,pos.y-26*density)-point).getDistance()<48*density) {
-                                val original=marker.icon
-                                val bitmap=stationMarker(station,station.id==selectedId)
-                                val pressed=Bitmap.createScaledBitmap(bitmap,(bitmap.width*.9f).toInt(),(bitmap.height*.9f).toInt(),true)
-                                marker.icon=IconFactory.getInstance(context).fromBitmap(pressed)
-                                try {tryAwaitRelease()} finally {marker.icon=original}
-                            }
-                        }
-                    },
                     onDoubleTap={ point ->map?.let {native ->native.setZoom((native.zoom+1).coerceIn(0.0,19.0),PointF(point.x,point.y),200L)}},
                     onTap={ point ->
                         val native=map ?: return@detectTapGestures
@@ -215,11 +181,6 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
         }
     }
 }
-
-internal fun stationMarkerKey(station:Station,selected:Boolean):String =
-    "${station.chargerCount}:${station.connectors.joinToString {it.state.name}}:$selected"
-
-internal fun stationMarker(station:Station,selected:Boolean):Bitmap = connectorMarker(station,selected)
 
 internal fun userLocationMarker():Bitmap {
     val image=Bitmap.createBitmap(80,80,Bitmap.Config.ARGB_8888)

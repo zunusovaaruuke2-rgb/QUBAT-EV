@@ -1,6 +1,8 @@
 package kg.qubat.ev
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,7 +38,15 @@ import com.google.maps.android.compose.*
         GoogleMap(modifier=Modifier.matchParentSize(),cameraPositionState=camera,contentPadding=PaddingValues(top=82.dp,bottom=230.dp),
             properties=MapProperties(minZoomPreference=0f,maxZoomPreference=21f,mapStyleOptions=if(!LocalNight.current) null else MapStyleOptions("""[{"elementType":"geometry","stylers":[{"color":"#16372b"}]},{"elementType":"labels.text.fill","stylers":[{"color":"#b9cfbd"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"#173428"}]},{"featureType":"water","elementType":"geometry","stylers":[{"color":"#153f59"}]},{"featureType":"landscape.man_made","elementType":"geometry","stylers":[{"color":"#456175"},{"visibility":"on"}]},{"featureType":"road","elementType":"geometry","stylers":[{"color":"#7d9baf"}]}]""")),
             uiSettings=MapUiSettings(mapToolbarEnabled=false,zoomControlsEnabled=false,scrollGesturesEnabled=true,zoomGesturesEnabled=true),onMapLoaded={loaded=true}) {
-            stations.forEach { s -> Marker(state=remember(s.id) {MarkerState(position=LatLng(s.point.lat,s.point.lon))},icon=remember(stationMarkerKey(s,s.id==selectedId)) {BitmapDescriptorFactory.fromBitmap(stationMarker(s,s.id==selectedId))},title="ДЕМО · ${s.city}",snippet="${s.availableConnectors} из ${s.connectorCount} свободно",onClick={onSelect(s);true})}
+            stations.forEach { s -> key(s.id) {
+                val progress by animateFloatAsState(if(s.id==selectedId)1f else 0f,tween(MARKER_ANIMATION_MS.toInt()),label="station-marker-selection")
+                val frame=markerFrame(progress)
+                val state=remember(s.id){MarkerState(position=LatLng(s.point.lat,s.point.lon))}
+                LaunchedEffect(s.point){state.position=LatLng(s.point.lat,s.point.lon)}
+                Marker(state=state,icon=remember(markerStatusKey(s),frame) {
+                    BitmapDescriptorFactory.fromBitmap(stationMarker(s,frame.toFloat()/MARKER_ANIMATION_FRAMES))
+                },title="ДЕМО · ${s.city}",snippet="${s.availableConnectors} из ${s.connectorCount} свободно",onClick={onSelect(s);true})
+            }}
             location?.let {Marker(state=remember(it) {MarkerState(position=LatLng(it.lat,it.lon))},title="Вы здесь",anchor=androidx.compose.ui.geometry.Offset(.5f,.5f),icon=remember {BitmapDescriptorFactory.fromBitmap(userLocationMarker())})}
         }
         if(!loaded) DepthSurface(modifier=Modifier.align(Alignment.TopStart).padding(top=90.dp,start=16.dp),color=SurfaceGreen) {AppText("Загрузка карты… Проверьте сеть и ключ",modifier=Modifier.padding(10.dp),fontSize=11.sp)}
