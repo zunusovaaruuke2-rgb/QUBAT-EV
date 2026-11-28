@@ -2,6 +2,9 @@
 
 package kg.qubat.ev
 
+import android.animation.ValueAnimator
+import android.view.animation.AccelerateDecelerateInterpolator
+import kotlin.math.abs
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -62,6 +65,8 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
     }}
     val markers=remember {mutableMapOf<String,org.maplibre.android.annotations.Marker>()}
     val markerKeys=remember {mutableMapOf<String,String>()}
+    val markerProgress=remember {mutableMapOf<String,Float>()}
+    val markerAnimations=remember {mutableMapOf<String,ValueAnimator>()}
     var renderedStyle by remember {mutableStateOf<Style?>(null)}
     val mapView=remember {
         MapLibre.getInstance(context)
@@ -114,27 +119,65 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
             owner.lifecycle.removeObserver(observer);context.unregisterComponentCallbacks(memory)
             if(resumed) mapView.onPause()
             if(started) mapView.onStop()
+            markerAnimations.values.toList().forEach{it.cancel()};markerAnimations.clear()
             mapView.onDestroy()
         }
     }
     LaunchedEffect(map,stations,selectedId,ready,language) {
         val native=map ?: return@LaunchedEffect
-        if(!ready) return@LaunchedEffect
+        if(!ready) {
+            markerAnimations.values.toList().forEach{it.cancel()};markerAnimations.clear()
+            return@LaunchedEffect
+        }
         if(renderedStyle!==native.style) {
+            markerAnimations.values.toList().forEach{it.cancel()};markerAnimations.clear()
             markers.values.forEach {native.removeMarker(it)}
-            markers.clear();markerKeys.clear();renderedStyle=native.style
+            markers.clear();markerKeys.clear();markerProgress.clear();renderedStyle=native.style
         }
         val ids=stations.mapTo(hashSetOf()) {it.id}
-        markers.keys.filter {it !in ids}.forEach {id->markers.remove(id)?.let {native.removeMarker(it)};markerKeys.remove(id)}
+        markers.keys.filter {it !in ids}.toList().forEach {id->
+            markerAnimations.remove(id)?.cancel();markerProgress.remove(id)
+            markers.remove(id)?.let {native.removeMarker(it)};markerKeys.remove(id)
+        }
         stations.forEach {station->
-            val iconKey=stationMarkerKey(station,station.id==selectedId)
-            val key="$iconKey:${station.point}:${station.availableConnectors}:${language.code}"
+            val target=if(station.id==selectedId)1f else 0f
+            val key="${stationMarkerKey(station,station.id==selectedId)}:${station.point}:${language.code}"
             if(markerKeys[station.id]!=key) {
-                val icon=icons.getOrPut(iconKey) {IconFactory.getInstance(context).fromBitmap(stationMarker(station,station.id==selectedId))}
-                val existing=markers[station.id]
-                if(existing==null) markers[station.id]=native.addMarker(MarkerOptions().position(LatLng(station.point.lat,station.point.lon)).title(localize("ДЕМО · ${station.city}")).icon(icon))
-                else {existing.icon=icon;if(existing.position.latitude!=station.point.lat || existing.position.longitude!=station.point.lon)existing.position=LatLng(station.point.lat,station.point.lon);existing.title=localize("ДЕМО · ${station.city}")}
+                markerAnimations.remove(station.id)?.cancel()
+                val from=markerProgress[station.id]?:0f
+                fun icon(progress:Float):org.maplibre.android.annotations.Icon {
+                    val frame=markerFrame(progress)
+                    val iconKey="${markerStatusKey(station)}:$frame"
+                    return icons.getOrPut(iconKey) {
+                        IconFactory.getInstance(context).fromBitmap(stationMarker(station,frame.toFloat()/MARKER_ANIMATION_FRAMES))
+                    }
+                }
+                val marker=markers[station.id]?:native.addMarker(MarkerOptions()
+                    .position(LatLng(station.point.lat,station.point.lon))
+                    .title(localize("ДЕМО · ${station.city}")).icon(icon(from))).also{markers[station.id]=it}
+                marker.position=LatLng(station.point.lat,station.point.lon)
+                marker.title=localize("ДЕМО · ${station.city}")
+                marker.icon=icon(from)
                 markerKeys[station.id]=key
+                if(abs(from-target)>.001f) {
+                    val animation=ValueAnimator.ofFloat(from,target)
+                    animation.duration=MARKER_ANIMATION_MS
+                    animation.interpolator=AccelerateDecelerateInterpolator()
+                    var lastFrame=markerFrame(from)
+                    animation.addUpdateListener {animator->
+                        val progress=animator.animatedValue as Float
+                        markerProgress[station.id]=progress
+                        val frame=markerFrame(progress)
+                        if(frame!=lastFrame && markers[station.id]===marker && renderedStyle===native.style) {
+                            marker.icon=icon(progress);lastFrame=frame
+                        }
+                    }
+                    markerAnimations[station.id]=animation
+                    animation.start()
+                } else {
+                    markerProgress[station.id]=target
+                    marker.icon=icon(target)
+                }
             }
         }
     }
@@ -177,24 +220,6 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
             }
             .pointerInput(map,stations,selectedId) {
                 detectTapGestures(
-                    onPress={ point ->
-                        val native=map ?: return@detectTapGestures
-                        val station=stations.minByOrNull { s ->
-                            val pos=native.projection.toScreenLocation(LatLng(s.point.lat,s.point.lon))
-                            (Offset(pos.x,pos.y-26*density)-point).getDistance()
-                        }
-                        val marker=station?.let {markers[it.id]}
-                        if(station!=null && marker!=null) {
-                            val pos=native.projection.toScreenLocation(LatLng(station.point.lat,station.point.lon))
-                            if((Offset(pos.x,pos.y-26*density)-point).getDistance()<48*density) {
-                                val original=marker.icon
-                                val bitmap=stationMarker(station,station.id==selectedId)
-                                val pressed=Bitmap.createScaledBitmap(bitmap,(bitmap.width*.9f).toInt(),(bitmap.height*.9f).toInt(),true)
-                                marker.icon=IconFactory.getInstance(context).fromBitmap(pressed)
-                                try {tryAwaitRelease()} finally {marker.icon=original}
-                            }
-                        }
-                    },
                     onDoubleTap={ point ->map?.let {native ->native.setZoom((native.zoom+1).coerceIn(0.0,19.0),PointF(point.x,point.y),200L)}},
                     onTap={ point ->
                         val native=map ?: return@detectTapGestures
@@ -215,11 +240,6 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
         }
     }
 }
-
-internal fun stationMarkerKey(station:Station,selected:Boolean):String =
-    "${station.chargerCount}:${station.connectors.joinToString {it.state.name}}:$selected"
-
-internal fun stationMarker(station:Station,selected:Boolean):Bitmap = connectorMarker(station,selected)
 
 internal fun userLocationMarker():Bitmap {
     val image=Bitmap.createBitmap(80,80,Bitmap.Config.ARGB_8888)
