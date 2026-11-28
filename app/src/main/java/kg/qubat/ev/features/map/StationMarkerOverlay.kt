@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.RectF
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import org.maplibre.android.geometry.LatLng
@@ -71,10 +72,14 @@ internal class StationMarkerOverlay(context:Context):View(context) {
         fun draw(entry:Entry) {
             val point=native.projection.toScreenLocation(LatLng(entry.station.point.lat,entry.station.point.lon))
             val bitmap=entry.bitmap
-            val left=point.x-bitmap.width/2f
-            val top=point.y-bitmap.height/2f
-            if(left+bitmap.width<0 || top+bitmap.height<0 || left>width || top>height)return
-            canvas.drawBitmap(bitmap,left,top,null)
+            // Match Icon.getScale / native pixelRatio, including test/device density changes.
+            val scale=markerDisplayScale(bitmap.density,resources.displayMetrics.density)
+            val displayedWidth=bitmap.width*scale
+            val displayedHeight=bitmap.height*scale
+            val left=point.x-displayedWidth/2f
+            val top=point.y-displayedHeight/2f
+            if(left+displayedWidth<0 || top+displayedHeight<0 || left>width || top>height)return
+            canvas.drawBitmap(bitmap,null,RectF(left,top,left+displayedWidth,top+displayedHeight),null)
         }
         entries.forEach{(id,entry)->if(id!=selected)draw(entry)}
         entries[selected]?.let(::draw)

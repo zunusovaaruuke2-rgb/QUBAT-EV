@@ -39,6 +39,9 @@ class MarkerModelTest {
         assertEquals(listOf(4),markerStates(site).zip(markerStates(changed)).mapIndexedNotNull{i,pair->if(pair.first!=pair.second)i else null})
     }
     @Test fun animationKeepsTheNormalSizeAndShrinksToEightyPercent() {
+        assertEquals(1f,markerDisplayScale(480,3f),.00001f)
+        assertEquals(1f/3f,markerDisplayScale(480,1f),.00001f)
+        assertEquals(2f,markerDisplayScale(0,2f),.00001f)
         assertEquals(146,MARKER_BITMAP_SIZE)
         assertEquals(200L,MARKER_ANIMATION_MS)
         assertEquals(1f,markerScale(0f),.00001f)

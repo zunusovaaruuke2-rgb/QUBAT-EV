@@ -28,3 +28,6 @@ internal fun markerScale(progress:Float)=1f-(1f-MARKER_SELECTED_SCALE)*progress.
 internal fun markerFrame(progress:Float)=kotlin.math.round(progress.coerceIn(0f,1f)*MARKER_ANIMATION_FRAMES).toInt()
 internal fun markerStatusKey(station:Station)=markerStates(station).joinToString(""){it.ordinal.toString()}
 internal fun stationMarkerKey(station:Station,selected:Boolean)=markerStatusKey(station)+":"+if(selected)MARKER_ANIMATION_FRAMES else 0
+
+// Native Icon uses bitmap density as its scale and the map's display density as pixelRatio.
+internal fun markerDisplayScale(bitmapDensity:Int,viewDensity:Float)=viewDensity/(if(bitmapDensity>0)bitmapDensity/160f else 1f)
