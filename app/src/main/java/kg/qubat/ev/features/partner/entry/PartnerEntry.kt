@@ -26,6 +26,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
     var cabinet by rememberSaveable {mutableStateOf(false)}
     var selector by rememberSaveable {mutableStateOf(false)}
     val screens=rememberSaveableStateHolder()
+    val chargeDelivery=LocalChargeLinks.current?.pending
+    LaunchedEffect(chargeDelivery) {
+        if(chargeDelivery!=null) {cabinet=false;selector=false}
+    }
     fun signOut() {
         accountId=null
         preferences.edit().remove("account").apply()

@@ -40,6 +40,7 @@ private enum class Tab(val label: String,val icon: ImageVector) {
     val tab=Tab.valueOf(tabName)
     var selectedId by rememberSaveable { mutableStateOf(DemoData.stations.first().id) }
     var selectedConnectorId by rememberSaveable {mutableStateOf<String?>(null)}
+    var requireExplicitConnector by rememberSaveable {mutableStateOf(false)}
     var focusedConnectorId by rememberSaveable {mutableStateOf<String?>(null)}
     var addingVehicle by rememberSaveable {mutableStateOf(false)}
     androidx.activity.compose.BackHandler(addingVehicle) {addingVehicle=false;tabName=Tab.CHARGE.name}
@@ -92,9 +93,39 @@ private enum class Tab(val label: String,val icon: ImageVector) {
             addingVehicle=false;focusedConnectorId=null;tabName=Tab.CHARGE.name
         } else if(port.state==ConnectorState.CONNECTED) {
             if(state.charges.size>=ChargingEngine.MAX_CARS) {message("Уже заряжаются два автомобиля");return}
-            selectedId=site.id;selectedConnectorId=port.id;addingVehicle=state.active
+            selectedId=site.id;selectedConnectorId=port.id;requireExplicitConnector=false;addingVehicle=state.active
             focusedConnectorId=null;tabName=Tab.CHARGE.name
         } else focusedConnectorId=port.id
+    }
+    val chargeInbox=LocalChargeLinks.current
+    val delivery=chargeInbox?.pending
+    LaunchedEffect(delivery) {
+        val event=delivery ?: return@LaunchedEffect
+        val link=event.target
+        val site=stations.firstOrNull {it.id==link.stationId}
+        if(site==null || !link.isKnown(stations)) {
+            chargeInbox?.consume(event)
+            message("Ссылка зарядки недействительна")
+            return@LaunchedEffect
+        }
+        // The link selects a target; it never invokes vm.start(), stop(), or payment.
+        focusedConnectorId=null
+        detailId=null
+        tabName=Tab.CHARGE.name
+        when {
+            state.charges.any {it.session.connectorId==link.connectorId} -> addingVehicle=false
+            state.charges.size>=ChargingEngine.MAX_CARS -> {
+                addingVehicle=false
+                message("Уже заряжаются два автомобиля")
+            }
+            else -> {
+                selectedId=site.id
+                selectedConnectorId=link.connectorId
+                requireExplicitConnector=link.connectorId==null
+                addingVehicle=state.active
+            }
+        }
+        chargeInbox?.consume(event)
     }
     run {
         Scaffold(modifier=Modifier.imePadding(),containerColor=Forest,snackbarHost={ SnackbarHost(snackbar) {data->Snackbar {AppText(data.visuals.message)}} },bottomBar={
@@ -131,14 +162,14 @@ private enum class Tab(val label: String,val icon: ImageVector) {
                             val station=selected
                             val chosenId=selectedConnectorId
                             val chosenPort=station.connectors.firstOrNull {it.id==chosenId}
-                                ?: station.connectors.firstOrNull {it.state==ConnectorState.CONNECTED}
+                                ?: if(requireExplicitConnector) null else station.connectors.firstOrNull {it.state==ConnectorState.CONNECTED}
                             ChargeContent(station,chosenPort,state,addingVehicle,
-                                onChoose={selectedId=station.id;selectedConnectorId=it.id},
+                                onChoose={selectedId=station.id;selectedConnectorId=it.id;requireExplicitConnector=false},
                                 onStart={if(vm.start(station,chosenPort?.id,discounts[station.id]?.rateMinor?:station.tariffMinor)) {selectedConnectorId=chosenPort?.id;addingVehicle=false} else message("Не удалось начать: проверьте тариф, подключение и учебный баланс")},
                                 onStop={id->vm.stop(id)},
                                 onRelease={chosenPort?.let {vm.releaseConnector(it.id)}},
                                 onStations={tabName=Tab.STATIONS.name},
-                                onAddVehicle={addingVehicle=true;selectedConnectorId=null;query="";minPower=0;statusName=null;tabName=Tab.STATIONS.name},
+                                onAddVehicle={addingVehicle=true;selectedConnectorId=null;requireExplicitConnector=false;query="";minPower=0;statusName=null;tabName=Tab.STATIONS.name},
                                 onCancel={addingVehicle=false})
                         }
                         Tab.WALLET -> Unit
@@ -179,7 +210,7 @@ private enum class Tab(val label: String,val icon: ImageVector) {
                     AppText("${s.point.lat}, ${s.point.lon}",color=Muted)
                     DepthOutlinedButton(onClick={openRoute(context,s,::message)},modifier=Modifier.fillMaxWidth()) {AppText("Учебный маршрут · 2ГИС")}
                     PressTextButton(onClick={openGoogleRoute(context,s,::message)}) {AppText("Открыть маршрут в Google Maps")}
-                }},confirmButton={PressTextButton(onClick={selectedId=s.id;selectedConnectorId=null;addingVehicle=state.active && state.charges.size<ChargingEngine.MAX_CARS;detailId=null;tabName=Tab.CHARGE.name}) {AppText("К зарядке")}},dismissButton={PressTextButton(onClick={detailId=null}){AppText("Закрыть")}})
+                }},confirmButton={PressTextButton(onClick={selectedId=s.id;selectedConnectorId=null;requireExplicitConnector=false;addingVehicle=state.active && state.charges.size<ChargingEngine.MAX_CARS;detailId=null;tabName=Tab.CHARGE.name}) {AppText("К зарядке")}},dismissButton={PressTextButton(onClick={detailId=null}){AppText("Закрыть")}})
             }
         }
     }
