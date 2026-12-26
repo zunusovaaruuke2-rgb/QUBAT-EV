@@ -63,7 +63,7 @@ private enum class Tab(val label: String,val icon: ImageVector) {
     var publicFilters by rememberSaveable { mutableStateOf(false) }
     var publicDetailId by rememberSaveable { mutableStateOf<String?>(null) }
     val publicSites by produceState(emptyList<PublicChargingSite>(),context,demoStations) {
-        if (!demoStations) value=withContext(Dispatchers.IO) { loadPublicChargingSites(context) }
+        value=if (demoStations) emptyList() else withContext(Dispatchers.IO) { loadPublicChargingSites(context) }
     }
     val publicById=remember(publicSites) {publicSites.associateBy {it.id}}
     val publicVisible=remember(publicSites,publicNetwork,query,location) {

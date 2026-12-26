@@ -12,6 +12,8 @@ import androidx.test.espresso.action.Press
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.MapLibreMap
 import android.view.View
+import android.view.KeyEvent
+import androidx.test.platform.app.InstrumentationRegistry
 import android.view.ViewGroup
 import android.graphics.PointF
 import androidx.compose.ui.geometry.Offset
@@ -113,7 +115,9 @@ class NavigationTest {
                 compose.onNodeWithTag("apparatus-dialog").assertDoesNotExist()
                 compose.onNodeWithTag("apparatus-demo-bishkek-unit-1").performSemanticsAction(SemanticsActions.OnClick) {it()}
                 compose.onNodeWithTag("apparatus-dialog").assertIsDisplayed()
-                androidx.test.espresso.Espresso.pressBack()
+                // Inject the Android back key directly. Espresso's root picker can wait on
+                // the map window while the reopened Compose dialog owns the back handler.
+                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                 compose.onNodeWithTag("apparatus-dialog").assertDoesNotExist()
                 compose.onNodeWithTag("connector-demo-bishkek-unit-1-port-2").assertIsDisplayed().performClick()
                 compose.onNodeWithTag("connector-dialog-state").assertTextEquals("Заряжается")
