@@ -7,11 +7,11 @@ android {
         applicationId = "kg.qubat.ev"
         minSdk = 26
         targetSdk = 35
-        versionCode = 35
-        versionName = "1.16.3-demo"
+        versionCode = 36
+        versionName = "1.17.0"
         manifestPlaceholders["mapsApiKey"] = mapsKey.get()
         buildConfigField("boolean", "MAPS_CONFIGURED", mapsKey.get().isNotBlank().toString())
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "kg.qubat.ev.QubatAndroidTestRunner"
     }
     buildTypes {
         getByName("release") {

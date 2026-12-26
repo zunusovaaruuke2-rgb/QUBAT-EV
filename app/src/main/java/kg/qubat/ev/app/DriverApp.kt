@@ -25,7 +25,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.maps.android.compose.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class Tab(val label: String,val icon: ImageVector) {
     HOME("Карта",Icons.Default.Map), STATIONS("Список",Icons.Default.List), CHARGE("Зарядка",Icons.Default.PlayArrow), WALLET("Кошелёк",Icons.Default.AccountBox), PROFILE("Профиль",Icons.Default.Person)
@@ -35,6 +37,7 @@ private enum class Tab(val label: String,val icon: ImageVector) {
 }
 @Composable private fun QubatDriverContent(vm:ChargingViewModel,partnerLabel:String?,onPartner:()->Unit,onPartnerDemo:()->Unit) {
     val discounts=LocalDriverDiscounts.current
+    val demoStations=LocalDemoDriverStations.current
     val state by vm.state.collectAsStateWithLifecycle()
     var tabName by rememberSaveable { mutableStateOf(Tab.HOME.name) }
     val tab=Tab.valueOf(tabName)
@@ -56,6 +59,18 @@ private enum class Tab(val label: String,val icon: ImageVector) {
     var waitingForLocationFocus by remember {mutableStateOf(false)}
     var refiningLocation by remember {mutableStateOf(false)}
     val context=LocalContext.current
+    var publicNetwork by rememberSaveable { mutableStateOf<PublicNetwork?>(null) }
+    var publicFilters by rememberSaveable { mutableStateOf(false) }
+    var publicDetailId by rememberSaveable { mutableStateOf<String?>(null) }
+    val publicSites by produceState(emptyList<PublicChargingSite>(),context,demoStations) {
+        if (!demoStations) value=withContext(Dispatchers.IO) { loadPublicChargingSites(context) }
+    }
+    val publicById=remember(publicSites) {publicSites.associateBy {it.id}}
+    val publicVisible=remember(publicSites,publicNetwork,query,location) {
+        val filteredSites=publicSites.filter {(publicNetwork==null || it.network==publicNetwork) && it.matches(query)}
+        location?.let {point->filteredSites.sortedBy {distanceKm(point,it.point)}} ?: filteredSites
+    }
+    val publicMapSites=remember(publicVisible) {publicVisible.map(PublicChargingSite::mapStation)}
     val keyboard=LocalSoftwareKeyboardController.current
     LaunchedEffect(tab) { keyboard?.hide() }
     val scope=rememberCoroutineScope()
@@ -132,7 +147,14 @@ private enum class Tab(val label: String,val icon: ImageVector) {
             NavigationBar(modifier=Modifier.depthFrame(RoundedCornerShape(topStart=18.dp,topEnd=18.dp),SurfaceGreen,0.dp,fill=false),containerColor=SurfaceGreen) { Tab.entries.forEach { item -> PressNavigationBarItem(selected=tab==item,onClick={tabName=item.name},icon={AppIcon(item.icon,item.label)},label={AppText(item.label,fontSize=11.sp,maxLines=1)},colors=NavigationBarItemDefaults.colors(indicatorColor=MaterialTheme.colorScheme.primary.copy(alpha=.15f),selectedIconColor=Lime,selectedTextColor=Lime,unselectedIconColor=Muted,unselectedTextColor=Muted)) } }
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).pageOpening(tab)) {
-                if(tab==Tab.HOME) {
+                if(tab==Tab.HOME && !demoStations) {
+                    MapHome(publicMapSites,query,location,locationFocus,locating,locationMessage,0,null,
+                        onQuery={query=it},onCity={},onPower={},onStatus={},onLocate={askLocation()},
+                        onDetail={publicDetailId=it.id},onConnector={_,_->},
+                        publicSites=publicById,onPublicFilters={publicFilters=true})
+                } else if(tab==Tab.STATIONS && !demoStations) {
+                    PublicStationsList(publicVisible,query,location,{query=it},{publicFilters=true}) {publicDetailId=it.id}
+                } else if(tab==Tab.HOME) {
                     MapHome(visible,query,location,locationFocus,locating,locationMessage,minPower,statusName,
                         onQuery={query=it},
                         onCity={},onPower={minPower=it},onStatus={statusName=it},onLocate={askLocation()},
@@ -146,39 +168,55 @@ private enum class Tab(val label: String,val icon: ImageVector) {
                 } else if(tab==Tab.PROFILE) {
                     ProfileContent(state.availableBalanceMinor,partnerLabel=partnerLabel,onPartner=onPartner,onPartnerDemo=onPartnerDemo) {tabName=Tab.WALLET.name}
                 } else {
-                if(tab==Tab.CHARGE) {
-                Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
-                    BrandMark(44.dp)
-                    Column(Modifier.weight(1f).padding(start=12.dp)) { AppText("QUBAT EV",fontWeight=FontWeight.Black,fontSize=21.sp,letterSpacing=2.sp); AppText("Энергия для всего Кыргызстана",color=Muted,fontSize=11.sp,lineHeight=14.sp,maxLines=2) }
-                    ThemeToggle()
-                }
-                HorizontalDivider(color=MaterialTheme.colorScheme.outline.copy(alpha=.3f))
-                }
-                Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    when(tab) {
-                        Tab.HOME -> Unit
-                        Tab.STATIONS -> Unit
-                        Tab.CHARGE -> {
+                    Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
+                        BrandMark(44.dp)
+                        Column(Modifier.weight(1f).padding(start=12.dp)) {
+                            AppText("QUBAT EV",fontWeight=FontWeight.Black,fontSize=21.sp,letterSpacing=2.sp)
+                            AppText("Энергия для всего Кыргызстана",color=Muted,fontSize=11.sp,lineHeight=14.sp,maxLines=2)
+                        }
+                        ThemeToggle()
+                    }
+                    HorizontalDivider(color=MaterialTheme.colorScheme.outline.copy(alpha=.3f))
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().padding(horizontal=14.dp,vertical=8.dp),
+                        verticalArrangement=Arrangement.spacedBy(8.dp),
+                    ) {
+                        if(!demoStations && !state.active) {
+                            Panel {
+                                AppText("Выберите зарядную станцию",fontWeight=FontWeight.Bold)
+                                AppText("Откройте карточку станции и перейдите в приложение её оператора.",color=Muted)
+                                DepthButton(onClick={tabName=Tab.STATIONS.name}) {AppText("Найти станцию")}
+                            }
+                        } else {
                             val station=selected
-                            val chosenId=selectedConnectorId
-                            val chosenPort=station.connectors.firstOrNull {it.id==chosenId}
+                            val chosenPort=station.connectors.firstOrNull {it.id==selectedConnectorId}
                                 ?: if(requireExplicitConnector) null else station.connectors.firstOrNull {it.state==ConnectorState.CONNECTED}
                             ChargeContent(station,chosenPort,state,addingVehicle,
                                 onChoose={selectedId=station.id;selectedConnectorId=it.id;requireExplicitConnector=false},
-                                onStart={if(vm.start(station,chosenPort?.id,discounts[station.id]?.rateMinor?:station.tariffMinor)) {selectedConnectorId=chosenPort?.id;addingVehicle=false} else message("Не удалось начать: проверьте тариф, подключение и учебный баланс")},
+                                onStart={
+                                    val rate=discounts[station.id]?.rateMinor ?: station.tariffMinor
+                                    if(demoStations && vm.start(station,chosenPort?.id,rate)) {
+                                        selectedConnectorId=chosenPort?.id
+                                        addingVehicle=false
+                                    } else message("Не удалось начать: проверьте тариф, подключение и учебный баланс")
+                                },
                                 onStop={id->vm.stop(id)},
                                 onRelease={chosenPort?.let {vm.releaseConnector(it.id)}},
                                 onStations={tabName=Tab.STATIONS.name},
-                                onAddVehicle={addingVehicle=true;selectedConnectorId=null;requireExplicitConnector=false;query="";minPower=0;statusName=null;tabName=Tab.STATIONS.name},
+                                onAddVehicle={addingVehicle=demoStations;selectedConnectorId=null;requireExplicitConnector=false;query="";minPower=0;statusName=null;tabName=Tab.STATIONS.name},
                                 onCancel={addingVehicle=false})
                         }
-                        Tab.WALLET -> Unit
-                        Tab.PROFILE -> Unit
                     }
                 }
-                }
             }
-            focusedConnectorId?.let {id->
+            if(publicFilters) {
+                val networks=remember(publicSites) { PublicNetwork.entries.filter {network->publicSites.any {it.network==network}} }
+                PublicNetworkFilters(networks,publicNetwork,{publicNetwork=it}) {publicFilters=false}
+            }
+            publicDetailId?.let(publicById::get)?.let {site->
+                PublicStationDetails(site,{publicDetailId=null},::message)
+            }
+            if(demoStations) focusedConnectorId?.let {id->
                 val site=stations.firstOrNull {s->s.connectors.any {it.id==id}}
                 val port=site?.connectors?.firstOrNull {it.id==id}
                 if(site!=null && port!=null) AlertDialog(modifier=Modifier.depthFrame(RoundedCornerShape(28.dp),MaterialTheme.colorScheme.surfaceContainerHigh,3.dp,fill=false),onDismissRequest={focusedConnectorId=null},
@@ -201,7 +239,7 @@ private enum class Tab(val label: String,val icon: ImageVector) {
                         if(id in state.completedConnectorIds) PressTextButton(onClick={vm.releaseConnector(id);focusedConnectorId=null}) {AppText("Освободить разъём")}
                     },dismissButton={PressTextButton(onClick={focusedConnectorId=null}) {AppText("Закрыть")}})
             }
-            detailId?.let { id ->
+            if(demoStations) detailId?.let { id ->
                 val s=stations.first {it.id==id}
                 AlertDialog(modifier=Modifier.depthFrame(RoundedCornerShape(28.dp),MaterialTheme.colorScheme.surfaceContainerHigh,3.dp,fill=false),onDismissRequest={detailId=null},title={AppText("${s.city} · ДЕМО")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     AppText(s.title,fontWeight=FontWeight.Bold);AppText("${s.status.title} · ${s.availableConnectors} из ${s.connectorCount} мест свободно\n80 кВт на место · GB/T DC")

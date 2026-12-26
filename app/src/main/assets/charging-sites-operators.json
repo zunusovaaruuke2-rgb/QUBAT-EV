@@ -1,0 +1,236 @@
+[
+  {
+    "id": "spark-ala-archa",
+    "network": "SPARK",
+    "title": "ТРЦ Ала-Арча",
+    "address": "Бишкек, просп. Чынгыза Айтматова, 299в",
+    "lat": 42.82843358,
+    "lon": 74.58351774,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "spark-chui-ibraimova",
+    "network": "SPARK",
+    "title": "Чуй — Ибраимова",
+    "address": "Бишкек, ул. Ибраимова, 117",
+    "lat": 42.87725547,
+    "lon": 74.6176297,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "spark-cholok",
+    "network": "SPARK",
+    "title": "НЭСК Каттама",
+    "address": "Чуйская обл., Кеминский р-н, с. Чолок",
+    "lat": 42.72216723,
+    "lon": 75.83506268,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "spark-talas",
+    "network": "SPARK",
+    "title": "ТПЭС НЭСК Талас",
+    "address": "Талас, ул. Асанбека Оторбаева, 4",
+    "lat": 42.52246242,
+    "lon": 72.2176345,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "spark-batken",
+    "network": "SPARK",
+    "title": "БПЭС Баткен",
+    "address": "Баткен, ул. Курсанала Турмаматова, 61",
+    "lat": 40.06616152,
+    "lon": 70.83236366,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "spark-karakol-market",
+    "network": "SPARK",
+    "title": "Авторынок Каракол",
+    "address": "Каракол, ул. Тюпская, 2/2",
+    "lat": 42.509612,
+    "lon": 78.379503,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "spark-sanzhyra",
+    "network": "SPARK",
+    "title": "Санжыра",
+    "address": "Манас (Жалал-Абад)",
+    "lat": 40.92572,
+    "lon": 73.014265,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "weway-shopokova-33",
+    "network": "WEWAY",
+    "title": "Шопокова №33",
+    "address": "Бишкек, ул. Шопокова, 29",
+    "lat": 42.864428,
+    "lon": 74.614598,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "weway-talas-42",
+    "network": "WEWAY",
+    "title": "Анар №42",
+    "address": "Талас, ул. Чынгыза Айтматова, 410",
+    "lat": 42.522775,
+    "lon": 72.265964,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "weway-balykchy-10",
+    "network": "WEWAY",
+    "title": "Балыкчы №10",
+    "address": "Балыкчы, ул. Абдрахманова, 13",
+    "lat": 42.452849,
+    "lon": 76.162919,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "weway-karakol-35",
+    "network": "WEWAY",
+    "title": "Каракол №35",
+    "address": "Каракол, ул. Элебаева, 155/4А",
+    "lat": 42.482012,
+    "lon": 78.37036,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "evion-spartak",
+    "network": "EVION",
+    "title": "Стадион Спартак",
+    "address": "Бишкек, ул. Тоголок Молдо, 17/17а",
+    "lat": 42.8792668,
+    "lon": 74.5966579,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "evion-osh-megapolis",
+    "network": "EVION",
+    "title": "Мегаполис",
+    "address": "Ош, ул. Бекмамата Осмонова, 101/1",
+    "lat": 40.538664,
+    "lon": 72.752063,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "evion-batken-bus",
+    "network": "EVION",
+    "title": "Автовокзал",
+    "address": "Баткен, автовокзал",
+    "lat": 40.04994,
+    "lon": 70.834824,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "evion-baku-resort",
+    "network": "EVION",
+    "title": "Baku Resort",
+    "address": "с. Кара-Ой, ул. Курортная, 10а",
+    "lat": 42.603972,
+    "lon": 77.034493,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "tazatok-suusamyr-1",
+    "network": "TAZATOK",
+    "title": "Суусамыр №1",
+    "address": "Чуйская обл., Жайылский р-н, трасса М41",
+    "lat": 42.233777,
+    "lon": 73.741939,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "tazatok-osh-megapolis-1",
+    "network": "TAZATOK",
+    "title": "Мегаполис №1",
+    "address": "Ош, Калама-Тоо, 8/28",
+    "lat": 40.538419,
+    "lon": 72.751204,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "tazatok-osh-south-east-2",
+    "network": "TAZATOK",
+    "title": "Юго-Восток №2",
+    "address": "Ош, ул. Насирдина Исанова, 58/1а",
+    "lat": 40.49557956,
+    "lon": 72.82543227,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "tazatok-sulaiman-too-6",
+    "network": "TAZATOK",
+    "title": "Сулайман-Тоо Север №6",
+    "address": "Ош, ул. Алишера Навои, 207",
+    "lat": 40.53278642,
+    "lon": 72.7791518,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "redpay-aybek",
+    "network": "REDPAY",
+    "title": "Айбек",
+    "address": "Бишкек, ул. Анкара, 9/1",
+    "lat": 42.855343,
+    "lon": 74.648647,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "redpay-balykchy-2",
+    "network": "REDPAY",
+    "title": "Балыкчы-2",
+    "address": "Балыкчы, ул. Абдрахманова, 375/3",
+    "lat": 42.465776,
+    "lon": 76.221397,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "redpay-chym-korgon",
+    "network": "REDPAY",
+    "title": "Чым-Коргон",
+    "address": "Чуйская обл., с. Чым-Коргон",
+    "lat": 42.824463,
+    "lon": 75.545522,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "redpay-cholpon-ata",
+    "network": "REDPAY",
+    "title": "Чолпон-Ата",
+    "address": "Чолпон-Ата, ул. Ислам, 27",
+    "lat": 42.639184,
+    "lon": 77.042202,
+    "source": "https://tesla.bosh.kg/"
+  },
+  {
+    "id": "charge24-chui-228",
+    "network": "CHARGE24",
+    "title": "Чуй, 228",
+    "address": "Бишкек, просп. Чуй, 228",
+    "lat": 42.87702,
+    "lon": 74.563304,
+    "source": "https://yandex.com/maps/org/charge24/52830745106/"
+  },
+  {
+    "id": "charge24-tokombaeva-155",
+    "network": "CHARGE24",
+    "title": "Токомбаева, 155",
+    "address": "Бишкек, просп. Аалы Токомбаева, 155",
+    "lat": 42.82995,
+    "lon": 74.56137,
+    "source": "https://yandex.com/maps/org/charge24/174302301133/"
+  },
+  {
+    "id": "evox-bc-79",
+    "network": "EVOX",
+    "title": "БЦ 79",
+    "address": "Бишкек, ул. Исанова, 79",
+    "lat": 42.87429708,
+    "lon": 74.59178235,
+    "source": "https://www.bishkek.gov.kg/ru/post/26250"
+  }
+]

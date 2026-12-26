@@ -3,12 +3,12 @@ package kg.qubat.ev
 import android.graphics.*
 
 internal fun connectorMarker(station:Station,selected:Boolean):Bitmap =
-    renderConnectorMarker(markerStates(station),if(selected)1f else 0f)
+    stationMarker(station,if(selected)1f else 0f)
 internal fun stationMarker(station:Station,selected:Boolean):Bitmap=connectorMarker(station,selected)
-internal fun stationMarker(station:Station,progress:Float):Bitmap=renderConnectorMarker(markerStates(station),progress)
+internal fun stationMarker(station:Station,progress:Float):Bitmap=renderConnectorMarker(markerStates(station),progress,station.mapLabel)
 
 /** Fixed original bitmap/footprint. Only its contents scale, so the SDK anchor never jumps. */
-internal fun renderConnectorMarker(states:List<MarkerAvailability>,selectionProgress:Float=0f):Bitmap {
+internal fun renderConnectorMarker(states:List<MarkerAvailability>,selectionProgress:Float=0f,label:String?=null):Bitmap {
     val progress=selectionProgress.coerceIn(0f,1f)
     val bitmap=Bitmap.createBitmap(MARKER_BITMAP_SIZE,MARKER_BITMAP_SIZE,Bitmap.Config.ARGB_8888)
     val canvas=Canvas(bitmap)
@@ -41,7 +41,7 @@ internal fun renderConnectorMarker(states:List<MarkerAvailability>,selectionProg
         paint.color=Color.WHITE;paint.alpha=numberAlpha
         paint.typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
         paint.textAlign=Paint.Align.CENTER
-        val number=states.size.toString()
+        val number=label ?: states.size.toString()
         paint.textSize=if(number.length==1)36f else if(number.length==2)32f else 26f
         val width=paint.measureText(number)
         if(width>52f)paint.textSize*=52f/width

@@ -18,11 +18,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun MapHome(
+@Composable internal fun MapHome(
     stations: List<Station>, query:String, location: GeoPoint?, locationFocus:Int, locating: Boolean,
     locationMessage: String, minPower: Int, statusName: String?,
     onQuery:(String)->Unit,onCity: (String?)->Unit, onPower: (Int)->Unit, onStatus: (String?)->Unit,
-    onLocate: ()->Unit, onDetail: (Station)->Unit, onConnector: (Station,Connector)->Unit
+    onLocate: ()->Unit, onDetail: (Station)->Unit, onConnector: (Station,Connector)->Unit,
+    publicSites:Map<String,PublicChargingSite>?=null, onPublicFilters:(()->Unit)?=null,
 ) {
     val context=androidx.compose.ui.platform.LocalContext.current
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -36,7 +37,8 @@ import androidx.compose.ui.unit.sp
     Box(Modifier.fillMaxSize()) {
         CountryMap(stations,null,location,selectedId ?: "",Modifier.fillMaxSize(),focusRequest,zoomRequest,locationFocus,stationFocus) { selectedId=it.id }
         Column(Modifier.align(Alignment.TopCenter)) {
-            StationSearchControls(query,onQuery,{filters=true},"Фильтры карты")
+            StationSearchControls(query,onQuery,onPublicFilters ?: {filters=true},"Фильтры карты",
+                title=if(publicSites==null) null else "QUBAT EV")
             if(query.isNotBlank()) DepthSurface(Modifier.padding(horizontal=12.dp),shape=RoundedCornerShape(16.dp),color=SurfaceGreen,shadowElevation=4.dp) {
                 androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max=220.dp)) {
                     if(stations.isEmpty()) item {AppText("Станция не найдена",Modifier.padding(16.dp),fontSize=13.sp)}
@@ -62,20 +64,31 @@ import androidx.compose.ui.unit.sp
                     }) {AppText("Настройки геопозиции",fontSize=12.sp)}
                 }
             }
-            DepthSurface(shape=RoundedCornerShape(10.dp),color=SurfaceGreen.copy(alpha=.94f)) {AppText("ДЕМО",modifier=Modifier.padding(horizontal=10.dp,vertical=6.dp),fontSize=11.sp,color=Muted)}
+            if(publicSites==null) DepthSurface(shape=RoundedCornerShape(10.dp),color=SurfaceGreen.copy(alpha=.94f)) {AppText("ДЕМО",modifier=Modifier.padding(horizontal=10.dp,vertical=6.dp),fontSize=11.sp,color=Muted)}
             if(selected!=null) DepthSurface(onClick={onDetail(selected)},modifier=Modifier.testTag("map-station-card"),shape=RoundedCornerShape(24.dp),color=SurfaceGreen,shadowElevation=8.dp) {
                 Column(Modifier.heightIn(max=450.dp).verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    val publicSite=publicSites?.get(selected.id)
                     Row(verticalAlignment=Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {AppText(selected.title,fontSize=18.sp,fontWeight=FontWeight.Bold);AppText("${selected.city} · ДЕМО",color=Muted,fontSize=12.sp)}
+                        Column(Modifier.weight(1f)) {
+                            if(publicSite!=null) PublicStationSummary(publicSite,location)
+                            else {
+                                AppText(selected.title,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                                AppText("${selected.city} · ДЕМО",color=Muted,fontSize=12.sp)
+                            }
+                        }
                         PressIconButton(onClick={onDetail(selected)}) {AppIcon(Icons.Default.Place,"Маршрут и детали",tint=Lime)}
                         PressIconButton(onClick={selectedId=null}) {AppIcon(Icons.Default.Close,"Закрыть карточку")}
                     }
-                    AppText("${selected.chargerCount} ${if(selected.chargerCount==4) "аппарата" else "аппаратов"} · свободно ${selected.availableConnectors} из ${selected.connectorCount} разъёмов",color=Muted,fontSize=11.sp)
-                    DriverDiscountPrice(selected.id)
-                    StationEquipment(selected) {onConnector(selected,it)}
+                    if(publicSite==null) {
+                        AppText("${selected.chargerCount} ${if(selected.chargerCount==4) "аппарата" else "аппаратов"} · свободно ${selected.availableConnectors} из ${selected.connectorCount} разъёмов",color=Muted,fontSize=11.sp)
+                        DriverDiscountPrice(selected.id)
+                        StationEquipment(selected) {onConnector(selected,it)}
+                    } else {
+                        AppText("Статус в приложении оператора",color=Muted,fontSize=12.sp)
+                    }
                 }
             }
-            if(stations.isEmpty()) DepthSurface(shape=RoundedCornerShape(18.dp),color=SurfaceGreen) {AppText("Нет демо-станций по выбранным фильтрам",modifier=Modifier.padding(16.dp),color=Muted)}
+            if(stations.isEmpty()) DepthSurface(shape=RoundedCornerShape(18.dp),color=SurfaceGreen) {AppText(if(publicSites==null) "Нет демо-станций по выбранным фильтрам" else "Станции не найдены",modifier=Modifier.padding(16.dp),color=Muted)}
         }
     }
     if(filters) StationFilterSheet(stations.size,null,minPower,statusName,onCity,onPower,onStatus) {filters=false}

@@ -25,7 +25,7 @@ data class Charger(val id:String,val number:Int,val connectors:List<Connector>,v
 }
 @Immutable
 data class Station(val id:String,val city:String,val title:String,val point:GeoPoint,val chargers:List<Charger>,
-    val powerKw:Int=80,val tariffMinor:Long=1350,val connector:String="GB/T DC") {
+    val powerKw:Int=80,val tariffMinor:Long=1350,val connector:String="GB/T DC",val mapLabel:String?=null) {
     val connectors:List<Connector> =chargers.flatMap {it.connectors}
     val chargerCount:Int get()=chargers.size
     val connectorCount:Int get()=connectors.size

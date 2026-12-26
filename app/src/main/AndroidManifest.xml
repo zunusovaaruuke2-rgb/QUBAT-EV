@@ -2,6 +2,15 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <queries>
+        <package android:name="kg.spark.main" />
+        <package android:name="com.pay24.charge24" />
+        <package android:name="tech.weway.app.kg" />
+        <package android:name="com.aits.tazatok" />
+        <package android:name="kg.evion.app" />
+        <package android:name="kg.redpay" />
+        <package android:name="com.evox.app" />
+    </queries>
     <application android:theme="@style/Theme.Qubat" android:label="QUBAT EV" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:supportsRtl="true">
         <meta-data android:name="com.google.android.geo.API_KEY" android:value="${mapsApiKey}" />
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">

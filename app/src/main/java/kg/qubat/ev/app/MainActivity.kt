@@ -23,19 +23,24 @@ internal class ChargeLinkInbox {
     }
 }
 internal val LocalChargeLinks = staticCompositionLocalOf<ChargeLinkInbox?> { null }
+internal val LocalDemoDriverStations = staticCompositionLocalOf { false }
 
 /** Android entry point. Navigation lives in DriverApp; screens live in features/. */
 class MainActivity : ComponentActivity() {
     private val chargeLinks = ChargeLinkInbox()
+    private val demoStations by lazy {
+        BuildConfig.DEBUG && getSharedPreferences("qubat_instrumentation", MODE_PRIVATE)
+            .getBoolean("demo_driver_stations", false)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) acceptChargeLink(intent)
-        else ChargeLink.parse(savedInstanceState.getString("pending_charge_link"))
+        else if (demoStations) ChargeLink.parse(savedInstanceState.getString("pending_charge_link"))
             ?.takeIf { it.isKnown(DemoData.stations) }?.let(chargeLinks::offer)
         setContent {
-            CompositionLocalProvider(LocalChargeLinks provides chargeLinks) {
+            CompositionLocalProvider(LocalChargeLinks provides chargeLinks, LocalDemoDriverStations provides demoStations) {
                 QubatTheme { AppLanguageProvider { QubatLaunch() } }
             }
         }
@@ -55,7 +60,7 @@ class MainActivity : ComponentActivity() {
     private fun acceptChargeLink(intent: Intent) {
         if (intent.action != Intent.ACTION_VIEW) return
         val target = ChargeLink.parse(intent.dataString)
-        if (target == null || !target.isKnown(DemoData.stations)) {
+        if (!demoStations || target == null || !target.isKnown(DemoData.stations)) {
             Toast.makeText(this, "Ссылка зарядки недействительна", Toast.LENGTH_SHORT).show()
             return
         }
