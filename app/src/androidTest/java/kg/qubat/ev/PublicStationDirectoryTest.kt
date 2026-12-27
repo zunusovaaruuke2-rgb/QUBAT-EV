@@ -108,7 +108,12 @@ class PublicStationDirectoryTest {
         }
         val moved = compose.runOnIdle { native.projection.toScreenLocation(coordinate) }
         mapNode.performTouchInput { click(Offset(moved.x, moved.y)) }
-        compose.onNodeWithTag("public-equipment-$siteId", useUnmergedTree = true).assertIsDisplayed()
+        val equipmentTag = "public-equipment-$siteId"
+        // The single-tap callback follows the double-tap detection window.
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag(equipmentTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(equipmentTag, useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Аппарат №5", useUnmergedTree = true).assertExists()
     }
 
