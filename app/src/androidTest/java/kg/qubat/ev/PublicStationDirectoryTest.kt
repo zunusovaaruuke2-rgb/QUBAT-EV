@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
@@ -102,6 +103,8 @@ class PublicStationDirectoryTest {
         compose.onNodeWithText("Список", useUnmergedTree = true).performClick()
         compose.onNodeWithContentDescription("Поиск станции").performClick()
         compose.onNodeWithTag("station-search-field").performTextInput("Ала-Арча")
+        // The park and the shopping centre both match this search on the national map.
+        compose.onNodeWithTag("stations-list").performScrollToKey("spark-ala-archa")
         compose.onNodeWithTag("public-station-spark-ala-archa").assertIsDisplayed().performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Открыть приложение оператора", useUnmergedTree = true)
@@ -138,7 +141,8 @@ class PublicStationDirectoryTest {
         }
         val original = compose.runOnIdle { native.projection.toScreenLocation(coordinate) }
         mapNode.performTouchInput {
-            swipe(Offset(width * .40f, height * .43f), Offset(width * .69f, height * .43f), 400L)
+            // Keep the projected point clear of the map controls on compact displays.
+            swipe(Offset(width * .38f, height * .43f), Offset(width * .62f, height * .43f), 400L)
         }
         compose.waitUntil(10_000) {
             compose.runOnIdle {
