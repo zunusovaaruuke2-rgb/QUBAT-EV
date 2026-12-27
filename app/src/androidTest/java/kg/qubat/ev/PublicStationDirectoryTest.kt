@@ -7,11 +7,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
@@ -103,8 +103,12 @@ class PublicStationDirectoryTest {
         compose.onNodeWithContentDescription("Поиск станции").performClick()
         compose.onNodeWithTag("station-search-field").performTextInput("Ала-Арча")
         compose.onNodeWithTag("public-station-spark-ala-archa").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Открыть приложение оператора").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Маршрут в 2ГИС").performScrollTo().assertIsDisplayed()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Открыть приложение оператора", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Открыть приложение оператора", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Маршрут в 2ГИС", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun stationSymbolFollowsDragAndOpensTheFiveApparatusSite() = withPublicMap { scenario ->

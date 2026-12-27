@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -24,6 +25,7 @@ internal fun PublicStationsList(
     onFilters: () -> Unit,
     onSelect: (PublicChargingSite) -> Unit,
 ) {
+    val keyboard = LocalSoftwareKeyboardController.current
     Column(Modifier.fillMaxSize()) {
         StationSearchControls(query, onQuery, onFilters, "Фильтры списка", title = "QUBAT EV")
         LazyColumn(
@@ -39,7 +41,10 @@ internal fun PublicStationsList(
             }
             items(sites, key = { it.id }) { site ->
                 DepthSurface(
-                    onClick = { onSelect(site) },
+                    onClick = {
+                        keyboard?.hide()
+                        onSelect(site)
+                    },
                     modifier = Modifier.fillMaxWidth().testTag("public-station-${site.id}"),
                     shape = RoundedCornerShape(16.dp),
                     color = SurfaceGreen,
@@ -129,16 +134,22 @@ internal fun PublicStationDetails(site: PublicChargingSite, onDismiss: () -> Uni
         onDismissRequest = onDismiss,
         title = { AppText(site.title) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AppText(site.operatorLabel, color = Lime)
-                site.address?.let { AppText(it) }
-                if (site.connectorTypes.isNotEmpty()) AppText(site.connectorTypes.joinToString(" · "), color = Muted)
-                if (site.equipment.isEmpty()) {
-                    site.knownConnectorCount?.let { AppText("Разъёмов $it", color = Muted) }
-                }
-                PublicStationEquipment(site, showPorts = true)
-                if (site.equipment.none { it.ports.isNotEmpty() }) {
-                    AppText("Текущий статус уточняйте у оператора.", color = Muted)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AppText(site.operatorLabel, color = Lime)
+                    site.address?.let { AppText(it) }
+                    if (site.connectorTypes.isNotEmpty()) AppText(site.connectorTypes.joinToString(" · "), color = Muted)
+                    if (site.equipment.isEmpty()) {
+                        site.knownConnectorCount?.let { AppText("Разъёмов $it", color = Muted) }
+                    }
+                    PublicStationEquipment(site, showPorts = true)
+                    if (site.equipment.none { it.ports.isNotEmpty() }) {
+                        AppText("Текущий статус уточняйте у оператора.", color = Muted)
+                    }
+                    PressTextButton(onClick = { openPublicUrl(context, site.source, message) }) { AppText("Источник станции") }
                 }
                 if (site.network.appId != null) {
                     DepthButton(onClick = { openPublicOperator(context, site.network, message) }, modifier = Modifier.fillMaxWidth()) {
@@ -150,7 +161,6 @@ internal fun PublicStationDetails(site: PublicChargingSite, onDismiss: () -> Uni
                     val link = "https://2gis.kg/directions/tab/car/points/%7C${point.lon},${point.lat}"
                     openPublicUrl(context, link, message)
                 }, modifier = Modifier.fillMaxWidth()) { AppText("Маршрут в 2ГИС") }
-                PressTextButton(onClick = { openPublicUrl(context, site.source, message) }) { AppText("Источник станции") }
             }
         },
         confirmButton = { PressTextButton(onClick = onDismiss) { AppText("Закрыть") } },
