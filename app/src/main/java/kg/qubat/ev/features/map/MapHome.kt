@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.sp
                         DriverDiscountPrice(selected.id)
                         StationEquipment(selected) {onConnector(selected,it)}
                     } else {
+                        PublicStationEquipment(publicSite)
                         AppText("Статус в приложении оператора",color=Muted,fontSize=12.sp)
                     }
                 }

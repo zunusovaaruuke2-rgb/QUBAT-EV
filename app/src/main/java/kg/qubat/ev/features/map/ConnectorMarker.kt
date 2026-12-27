@@ -36,7 +36,7 @@ internal fun renderConnectorMarker(states:List<MarkerAvailability>,selectionProg
     segments.forEach{segment->canvas.drawArc(highlight,segment.start,segment.sweep,false,paint)}
     paint.style=Paint.Style.FILL;paint.color=0xFF173B37.toInt()
     canvas.drawCircle(56f,51f,31f,paint)
-    val numberAlpha=((1f-progress*2f).coerceIn(0f,1f)*255).toInt()
+    val numberAlpha=if(label!=null) 255 else ((1f-progress*2f).coerceIn(0f,1f)*255).toInt()
     if(numberAlpha>0) {
         paint.color=Color.WHITE;paint.alpha=numberAlpha
         paint.typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
@@ -47,7 +47,7 @@ internal fun renderConnectorMarker(states:List<MarkerAvailability>,selectionProg
         if(width>52f)paint.textSize*=52f/width
         canvas.drawText(number,56f,51f-(paint.ascent()+paint.descent())/2,paint)
     }
-    val checkAlpha=((progress*2f-1f).coerceIn(0f,1f)*255).toInt()
+    val checkAlpha=if(label!=null) 0 else ((progress*2f-1f).coerceIn(0f,1f)*255).toInt()
     if(checkAlpha>0) {
         paint.color=Color.WHITE;paint.alpha=checkAlpha
         paint.style=Paint.Style.STROKE;paint.strokeWidth=7f

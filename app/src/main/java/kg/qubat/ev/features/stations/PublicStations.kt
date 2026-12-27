@@ -56,7 +56,28 @@ internal fun PublicStationSummary(site: PublicChargingSite, location: GeoPoint? 
     AppText(site.title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
     AppText(site.operatorLabel, color = Lime, fontSize = 13.sp)
     site.address?.let { AppText(it, color = Muted, fontSize = 13.sp) }
+    if (site.equipment.isNotEmpty()) {
+        val ports = site.knownConnectorCount?.let { " · Разъёмов $it" }.orEmpty()
+        AppText("Аппаратов ${site.equipment.size}$ports", color = Muted, fontSize = 12.sp)
+    }
     location?.let { AppText(String.format(java.util.Locale.getDefault(), "%.1f км", distanceKm(it, site.point)), color = Muted, fontSize = 12.sp) }
+}
+
+@Composable
+internal fun PublicStationEquipment(site: PublicChargingSite) {
+    if (site.equipment.isEmpty()) return
+    Column(Modifier.fillMaxWidth().testTag("public-equipment-${site.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (charger in site.equipment) {
+            val specs = listOfNotNull(
+                charger.powerKw?.let { "$it кВт" },
+                charger.connectorCount?.let { "Разъёмов $it" },
+            )
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppText("Аппарат №${charger.number}", Modifier.weight(1f), fontSize = 13.sp)
+                if (specs.isNotEmpty()) AppText(specs.joinToString(" · "), color = Muted, fontSize = 12.sp)
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,6 +116,7 @@ internal fun PublicStationDetails(site: PublicChargingSite, onDismiss: () -> Uni
                 AppText(site.operatorLabel, color = Lime)
                 site.address?.let { AppText(it) }
                 if (site.connectorTypes.isNotEmpty()) AppText(site.connectorTypes.joinToString(" · "), color = Muted)
+                PublicStationEquipment(site)
                 AppText("Занятость и заряд уточняйте у оператора.", color = Muted)
                 if (site.network.appId != null) {
                     DepthButton(onClick = { openPublicOperator(context, site.network, message) }, modifier = Modifier.fillMaxWidth()) {

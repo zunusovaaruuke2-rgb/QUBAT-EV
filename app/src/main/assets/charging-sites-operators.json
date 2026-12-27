@@ -6,7 +6,34 @@
     "address": "Бишкек, просп. Чынгыза Айтматова, 299в",
     "lat": 42.82843358,
     "lon": 74.58351774,
-    "source": "https://tesla.bosh.kg/"
+    "source": "https://tesla.bosh.kg/",
+    "equipment": [
+      {
+        "number": "1",
+        "powerKw": 80,
+        "connectorCount": 2
+      },
+      {
+        "number": "2",
+        "powerKw": 80,
+        "connectorCount": 2
+      },
+      {
+        "number": "3",
+        "powerKw": 80,
+        "connectorCount": 2
+      },
+      {
+        "number": "4",
+        "powerKw": 80,
+        "connectorCount": 2
+      },
+      {
+        "number": "5",
+        "powerKw": 80,
+        "connectorCount": 2
+      }
+    ]
   },
   {
     "id": "spark-chui-ibraimova",
@@ -74,11 +101,21 @@
   {
     "id": "weway-talas-42",
     "network": "WEWAY",
-    "title": "Анар №42",
+    "title": "Анар · Талас",
     "address": "Талас, ул. Чынгыза Айтматова, 410",
     "lat": 42.522775,
     "lon": 72.265964,
-    "source": "https://tesla.bosh.kg/"
+    "source": "https://tesla.bosh.kg/",
+    "equipment": [
+      {
+        "number": "42",
+        "connectorCount": 2
+      },
+      {
+        "number": "43",
+        "connectorCount": 2
+      }
+    ]
   },
   {
     "id": "weway-balykchy-10",
@@ -137,11 +174,23 @@
   {
     "id": "tazatok-suusamyr-1",
     "network": "TAZATOK",
-    "title": "Суусамыр №1",
+    "title": "Суусамыр",
     "address": "Чуйская обл., Жайылский р-н, трасса М41",
     "lat": 42.233777,
     "lon": 73.741939,
-    "source": "https://tesla.bosh.kg/"
+    "source": "https://tesla.bosh.kg/",
+    "equipment": [
+      {
+        "number": "1",
+        "powerKw": 80,
+        "connectorCount": 2
+      },
+      {
+        "number": "2",
+        "powerKw": 80,
+        "connectorCount": 2
+      }
+    ]
   },
   {
     "id": "tazatok-osh-megapolis-1",

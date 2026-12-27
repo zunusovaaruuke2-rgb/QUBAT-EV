@@ -7,7 +7,7 @@ import org.json.JSONArray
 
 internal enum class PublicNetwork(val label: String, val marker: String, val appId: String? = null) {
     SPARK("Spark", "S", "kg.spark.main"),
-    CHARGE24("Charge24", "24", "com.pay24.charge24"),
+    CHARGE24("Charge24", "CH", "com.pay24.charge24"),
     WEWAY("WeWay", "W", "tech.weway.app.kg"),
     TAZATOK("TazaTok", "T", "com.aits.tazatok"),
     EVION("EVION", "E", "kg.evion.app"),
@@ -15,6 +15,12 @@ internal enum class PublicNetwork(val label: String, val marker: String, val app
     EVOX("EVOX", "X", "com.evox.app"),
     OTHER("Другие", "•")
 }
+
+internal data class PublicCharger(
+    val number: String,
+    val powerKw: Int?,
+    val connectorCount: Int?,
+)
 
 internal data class PublicChargingSite(
     val id: String,
@@ -25,8 +31,13 @@ internal data class PublicChargingSite(
     val point: GeoPoint,
     val connectorTypes: List<String>,
     val source: String,
+    val equipment: List<PublicCharger>,
 ) {
     val operatorLabel: String get() = if (network == PublicNetwork.OTHER) operator ?: "Оператор не указан" else network.label
+    val knownConnectorCount: Int?
+        get() = equipment.takeIf { it.isNotEmpty() && it.all { charger -> charger.connectorCount != null } }
+            ?.sumOf { requireNotNull(it.connectorCount) }
+
     // Connectors are deliberately empty: a directory entry has no live port states.
     fun mapStation() = Station(id, address.orEmpty(), title, point, emptyList(), powerKw = 0,
         tariffMinor = 0, connector = "", mapLabel = network.marker)
@@ -44,6 +55,7 @@ internal fun loadPublicChargingSites(context: Context): List<PublicChargingSite>
         (0 until json.length()).map { index ->
             val row = json.getJSONObject(index)
             val types = row.optJSONArray("connectors")
+            val equipment = row.optJSONArray("equipment")
             PublicChargingSite(
                 id = row.getString("id"),
                 title = row.getString("title"),
@@ -53,6 +65,14 @@ internal fun loadPublicChargingSites(context: Context): List<PublicChargingSite>
                 point = GeoPoint(row.getDouble("lat"), row.getDouble("lon")),
                 connectorTypes = if (types == null) emptyList() else (0 until types.length()).map { types.getString(it) },
                 source = row.getString("source"),
+                equipment = if (equipment == null) emptyList() else (0 until equipment.length()).map { unit ->
+                    val charger = equipment.getJSONObject(unit)
+                    PublicCharger(
+                        number = charger.getString("number"),
+                        powerKw = charger.optInt("powerKw").takeIf { it > 0 },
+                        connectorCount = charger.optInt("connectorCount").takeIf { it > 0 },
+                    )
+                },
             )
         }
     }.distinctBy { it.id }
