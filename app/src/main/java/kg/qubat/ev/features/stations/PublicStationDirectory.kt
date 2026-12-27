@@ -20,6 +20,8 @@ internal data class PublicCharger(
     val number: String,
     val powerKw: Int?,
     val connectorCount: Int?,
+    val liveId: String? = null,
+    val ports: List<PublicPort> = emptyList(),
 )
 
 internal data class PublicChargingSite(
@@ -38,9 +40,13 @@ internal data class PublicChargingSite(
         get() = equipment.takeIf { it.isNotEmpty() && it.all { charger -> charger.connectorCount != null } }
             ?.sumOf { requireNotNull(it.connectorCount) }
 
-    // Connectors are deliberately empty: a directory entry has no live port states.
+    // Directory ports describe third-party availability without entering the charging workflow.
     fun mapStation() = Station(id, address.orEmpty(), title, point, emptyList(), powerKw = 0,
-        tariffMinor = 0, connector = "", mapLabel = network.marker)
+        tariffMinor = 0, connector = "", mapLabel = network.marker,
+        mapConnectorCount = knownConnectorCount,
+        mapConnectorStates = equipment.flatMap { charger ->
+            List(charger.connectorCount ?: 0) { charger.ports.getOrNull(it)?.state.orEmpty() }
+        }.sorted())
 
     fun matches(query: String): Boolean {
         val searchable = normalized(listOfNotNull(title, operatorLabel, address).joinToString(" "))
@@ -49,7 +55,7 @@ internal data class PublicChargingSite(
 }
 
 internal fun loadPublicChargingSites(context: Context): List<PublicChargingSite> {
-    val assets = listOf("charging-sites-osm.json", "charging-sites-operators.json")
+    val assets = listOf("charging-sites-bosh.json", "charging-sites-operators.json", "charging-sites-osm.json")
     return assets.flatMap { file ->
         val json = context.assets.open(file).bufferedReader().use { JSONArray(it.readText()) }
         (0 until json.length()).map { index ->
@@ -71,11 +77,21 @@ internal fun loadPublicChargingSites(context: Context): List<PublicChargingSite>
                         number = charger.getString("number"),
                         powerKw = charger.optInt("powerKw").takeIf { it > 0 },
                         connectorCount = charger.optInt("connectorCount").takeIf { it > 0 },
+                        liveId = charger.optString("liveId").takeIf(String::isNotBlank),
                     )
                 },
             )
         }
-    }.distinctBy { it.id }
+    }.fold(mutableListOf<PublicChargingSite>()) { sites, site ->
+        val duplicate = sites.any { candidate ->
+            candidate.id == site.id ||
+                (site.source.startsWith("https://www.openstreetmap.org/") &&
+                    (site.network == candidate.network || site.network == PublicNetwork.OTHER && site.operator == null) &&
+                    distanceKm(candidate.point, site.point) < 0.030)
+        }
+        if (!duplicate) sites.add(site)
+        sites
+    }
 }
 
 internal fun openPublicOperator(context: Context, network: PublicNetwork, onError: (String) -> Unit) {

@@ -281,5 +281,50 @@
     "lat": 42.87429708,
     "lon": 74.59178235,
     "source": "https://www.bishkek.gov.kg/ru/post/26250"
+  },
+  {
+    "id": "charge24-yandex-191406577679",
+    "network": "CHARGE24",
+    "title": "Асанбай, 52А",
+    "address": "Бишкек, мкр. Асанбай, 52А",
+    "lat": 42.814835,
+    "lon": 74.631745,
+    "source": "https://yandex.com/maps/org/charge24/191406577679/"
+  },
+  {
+    "id": "charge24-yandex-219706624069",
+    "network": "CHARGE24",
+    "title": "Ибраимова, 117А",
+    "address": "Бишкек, ул. Ибраимова, 117А",
+    "lat": 42.877218,
+    "lon": 74.617665,
+    "source": "https://yandex.com/maps/org/charge24/219706624069/"
+  },
+  {
+    "id": "charge24-yandex-89076379188",
+    "network": "CHARGE24",
+    "title": "Чынгыза Айтматова, 239/4",
+    "address": "Бишкек, просп. Чынгыза Айтматова, 239/4",
+    "lat": 42.837605,
+    "lon": 74.583202,
+    "source": "https://yandex.com/maps/org/charge24/89076379188/"
+  },
+  {
+    "id": "charge24-yandex-234901242013",
+    "network": "CHARGE24",
+    "title": "Лебединовка · Чкалова, 3",
+    "address": "с. Лебединовка, ул. Чкалова, 3",
+    "lat": 42.881017,
+    "lon": 74.670877,
+    "source": "https://yandex.com/maps/org/charge24/234901242013/"
+  },
+  {
+    "id": "charge24-kulatova",
+    "network": "CHARGE24",
+    "title": "Кулатова",
+    "address": "Бишкек, ул. Кулатова",
+    "lat": 42.8592375,
+    "lon": 74.6219844,
+    "source": "https://www.google.com/maps/search/?api=1&query=Charge24&query_place_id=ChIJjaKPcQC3njgRDHfr7HPe2vg"
   }
 ]

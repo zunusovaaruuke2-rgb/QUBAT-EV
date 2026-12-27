@@ -14,15 +14,16 @@ private const val PUBLIC_STATION_SOURCE = "qubat-public-station-points"
 internal const val PUBLIC_STATION_LAYER = "qubat-public-station-symbols"
 internal const val PUBLIC_STATION_ID = "station-id"
 
-internal fun updatePublicStationLayer(style: Style, stations: Collection<Station>, selectedId: String) {
+internal fun updatePublicStationLayer(style: Style, stations: Collection<Station>, selectedId: String, sprites: MutableSet<String>) {
     val existingSource = style.getSourceAs<GeoJsonSource>(PUBLIC_STATION_SOURCE)
     if (stations.isEmpty() && existingSource == null) return
 
     // Coordinates and icons share the renderer's camera on every frame.
+    val usedSprites = mutableSetOf<String>()
     val features = stations.map { station ->
-        val label = requireNotNull(station.mapLabel)
-        val sprite = "qubat-station-$label"
-        if (style.getImage(sprite) == null) {
+        val sprite = "qubat-station-${markerStatusKey(station)}"
+        usedSprites += sprite
+        if (sprites.add(sprite)) {
             val icon = stationMarker(station, false)
             icon.density = DisplayMetrics.DENSITY_XXHIGH
             style.addImage(sprite, icon)
@@ -38,6 +39,8 @@ internal fun updatePublicStationLayer(style: Style, stations: Collection<Station
     val collection = FeatureCollection.fromFeatures(features)
     if (existingSource != null) {
         existingSource.setGeoJson(collection)
+        (sprites - usedSprites).forEach(style::removeImage)
+        sprites.retainAll(usedSprites)
         return
     }
     style.addSource(GeoJsonSource(PUBLIC_STATION_SOURCE, collection))

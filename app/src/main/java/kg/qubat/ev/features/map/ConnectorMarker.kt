@@ -48,6 +48,14 @@ internal fun renderConnectorMarker(states:List<MarkerAvailability>,selectionProg
         canvas.drawText(number,56f,51f-(paint.ascent()+paint.descent())/2,paint)
     }
     val checkAlpha=if(label!=null) 0 else ((progress*2f-1f).coerceIn(0f,1f)*255).toInt()
+    if(label!=null && states.isNotEmpty()) {
+        paint.color=0xFF0D2725.toInt()
+        canvas.drawRoundRect(65f,73f,108f,104f,10f,10f,paint)
+        paint.color=Color.WHITE
+        paint.textSize=23f
+        val count=states.size.toString()
+        canvas.drawText(count,86.5f,88.5f-(paint.ascent()+paint.descent())/2,paint)
+    }
     if(checkAlpha>0) {
         paint.color=Color.WHITE;paint.alpha=checkAlpha
         paint.style=Paint.Style.STROKE;paint.strokeWidth=7f

@@ -57,6 +57,8 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
     var loadError by remember {mutableStateOf(false)}
     val markerOverlay=remember {StationMarkerOverlay(context)}
     val publicMarkers=remember(stations) {stations.filter {it.mapLabel!=null}.associateBy {it.id}}
+    val currentPublicMarkers by rememberUpdatedState(publicMarkers)
+    val publicSprites=remember {mutableSetOf<String>()}
     val otherMarkers=remember(stations) {stations.filter {it.mapLabel==null}}
     val mapView=remember {
         MapLibre.getInstance(context)
@@ -87,7 +89,7 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
     LaunchedEffect(map,night) {
         val native=map ?: return@LaunchedEffect
         ready=false;loadError=false
-        native.setStyle(Style.Builder().fromUri(if(night) "https://tiles.openfreemap.org/styles/dark" else WORLD_STYLE)) {style->if(night) improveNightMap(style);improveMapLabelContrast(style,night);localizeMapLabels(style,currentLanguage);ready=true;loadError=false}
+        native.setStyle(Style.Builder().fromUri(if(night) "https://tiles.openfreemap.org/styles/dark" else WORLD_STYLE)) {style->publicSprites.clear();if(night) improveNightMap(style);improveMapLabelContrast(style,night);localizeMapLabels(style,currentLanguage);ready=true;loadError=false}
     }
     LaunchedEffect(map,ready,language) {
         if(ready) map?.style?.let {localizeMapLabels(it,language)}
@@ -119,7 +121,7 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
     LaunchedEffect(map,publicMarkers,otherMarkers,selectedId,ready) {
         if(ready) {
             markerOverlay.update(otherMarkers,selectedId)
-            map?.style?.let {updatePublicStationLayer(it,publicMarkers.values,selectedId)}
+            map?.style?.let {updatePublicStationLayer(it,publicMarkers.values,selectedId,publicSprites)}
         }
     }
     LaunchedEffect(map,ready,location) {
@@ -165,13 +167,13 @@ private const val WORLD_STYLE="https://tiles.openfreemap.org/styles/liberty"
                     if(otherMarkers.isNotEmpty()) markerOverlay.postInvalidateOnAnimation()
                 }
             }
-            .pointerInput(map,publicMarkers,otherMarkers) {
+            .pointerInput(map,otherMarkers) {
                 detectTapGestures(
                     onDoubleTap={ point ->map?.let {native ->native.setZoom((native.zoom+1).coerceIn(0.0,19.0),PointF(point.x,point.y),200L)}},
                     onTap={ point ->
                         val native=map ?: return@detectTapGestures
                         val publicStation=native.queryRenderedFeatures(PointF(point.x,point.y),PUBLIC_STATION_LAYER)
-                            .firstNotNullOfOrNull {feature->feature.getStringProperty(PUBLIC_STATION_ID)?.let(publicMarkers::get)}
+                            .firstNotNullOfOrNull {feature->feature.getStringProperty(PUBLIC_STATION_ID)?.let(currentPublicMarkers::get)}
                         if(publicStation!=null) {
                             select(publicStation)
                         } else {

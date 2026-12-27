@@ -31,6 +31,9 @@ internal fun PublicStationsList(
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (sites.isNotEmpty()) item {
+                AppText("Площадок на карте: ${sites.size}", Modifier.padding(horizontal = 4.dp), color = Muted, fontSize = 12.sp)
+            }
             if (sites.isEmpty()) item {
                 Panel { AppText("Станции не найдены") }
             }
@@ -46,7 +49,7 @@ internal fun PublicStationsList(
                     }
                 }
             }
-            item { AppText("Данные карты © OpenStreetMap contributors", color = Muted, fontSize = 11.sp) }
+            item { AppText("Данные площадок · Bosh Charge, OpenStreetMap и другие источники", color = Muted, fontSize = 11.sp) }
         }
     }
 }
@@ -60,11 +63,17 @@ internal fun PublicStationSummary(site: PublicChargingSite, location: GeoPoint? 
         val ports = site.knownConnectorCount?.let { " · Разъёмов $it" }.orEmpty()
         AppText("Аппаратов ${site.equipment.size}$ports", color = Muted, fontSize = 12.sp)
     }
+    val ports = site.equipment.flatMap { it.ports }
+    val reported = ports.count { it.state.isNotBlank() && it.state != "UNKNOWN" }
+    if (reported > 0) {
+        val free = ports.count { it.state == "AVAILABLE" }
+        AppText("Свободно ${free} · Статус известен для ${reported}", color = Lime, fontSize = 12.sp)
+    }
     location?.let { AppText(String.format(java.util.Locale.getDefault(), "%.1f км", distanceKm(it, site.point)), color = Muted, fontSize = 12.sp) }
 }
 
 @Composable
-internal fun PublicStationEquipment(site: PublicChargingSite) {
+internal fun PublicStationEquipment(site: PublicChargingSite, showPorts: Boolean = false) {
     if (site.equipment.isEmpty()) return
     Column(Modifier.fillMaxWidth().testTag("public-equipment-${site.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (charger in site.equipment) {
@@ -75,6 +84,13 @@ internal fun PublicStationEquipment(site: PublicChargingSite) {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppText("Аппарат №${charger.number}", Modifier.weight(1f), fontSize = 13.sp)
                 if (specs.isNotEmpty()) AppText(specs.joinToString(" · "), color = Muted, fontSize = 12.sp)
+            }
+            if (showPorts) {
+                for (port in charger.ports) {
+                    val charge = port.percent?.let { " · Заряд $it%" }.orEmpty()
+                    AppText("Разъём №${port.number} · ${port.label}$charge",
+                        Modifier.padding(start = 8.dp), color = Muted, fontSize = 12.sp)
+                }
             }
         }
     }
@@ -116,8 +132,10 @@ internal fun PublicStationDetails(site: PublicChargingSite, onDismiss: () -> Uni
                 AppText(site.operatorLabel, color = Lime)
                 site.address?.let { AppText(it) }
                 if (site.connectorTypes.isNotEmpty()) AppText(site.connectorTypes.joinToString(" · "), color = Muted)
-                PublicStationEquipment(site)
-                AppText("Занятость и заряд уточняйте у оператора.", color = Muted)
+                PublicStationEquipment(site, showPorts = true)
+                if (site.equipment.none { it.ports.isNotEmpty() }) {
+                    AppText("Текущий статус уточняйте у оператора.", color = Muted)
+                }
                 if (site.network.appId != null) {
                     DepthButton(onClick = { openPublicOperator(context, site.network, message) }, modifier = Modifier.fillMaxWidth()) {
                         AppText("Открыть приложение оператора")

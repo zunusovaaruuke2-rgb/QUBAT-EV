@@ -85,7 +85,9 @@ import androidx.compose.ui.unit.sp
                         StationEquipment(selected) {onConnector(selected,it)}
                     } else {
                         PublicStationEquipment(publicSite)
-                        AppText("Статус в приложении оператора",color=Muted,fontSize=12.sp)
+                        if (publicSite.equipment.none { it.ports.isNotEmpty() }) {
+                            AppText("Текущий статус уточняйте у оператора",color=Muted,fontSize=12.sp)
+                        }
                     }
                 }
             }

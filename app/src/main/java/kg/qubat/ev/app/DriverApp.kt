@@ -23,9 +23,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.maps.android.compose.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -62,11 +65,30 @@ private enum class Tab(val label: String,val icon: ImageVector) {
     var publicNetwork by rememberSaveable { mutableStateOf<PublicNetwork?>(null) }
     var publicFilters by rememberSaveable { mutableStateOf(false) }
     var publicDetailId by rememberSaveable { mutableStateOf<String?>(null) }
-    var publicSites by remember(context) { mutableStateOf(emptyList<PublicChargingSite>()) }
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var publicDirectory by remember(context) { mutableStateOf(emptyList<PublicChargingSite>()) }
     LaunchedEffect(context,demoStations) {
-        publicSites = if (demoStations) emptyList() else withContext(Dispatchers.IO) {
+        publicDirectory = if (demoStations) emptyList() else withContext(Dispatchers.IO) {
             loadPublicChargingSites(context)
         }
+    }
+    val showingDirectory = !demoStations && (tab == Tab.HOME || tab == Tab.STATIONS)
+    var publicStatus by remember { mutableStateOf(emptyMap<String,List<PublicPort>>()) }
+    LaunchedEffect(lifecycle, showingDirectory) {
+        if (!showingDirectory) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                while (true) {
+                    publicStatus = withContext(Dispatchers.IO) { fetchPublicStationStatus() }
+                    delay(PUBLIC_STATUS_REFRESH_MS)
+                }
+            } finally {
+                publicStatus = emptyMap()
+            }
+        }
+    }
+    val publicSites = remember(publicDirectory, publicStatus) {
+        publicDirectory.map { it.withLivePorts(publicStatus) }
     }
     val publicById=remember(publicSites) {publicSites.associateBy {it.id}}
     val publicVisible=remember(publicSites,publicNetwork,query,location) {
@@ -79,7 +101,6 @@ private enum class Tab(val label: String,val icon: ImageVector) {
     val scope=rememberCoroutineScope()
     val snackbar=remember { SnackbarHostState() }
     fun message(text:String) { scope.launch { snackbar.showSnackbar(text) } }
-    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val tracker=remember(context,lifecycle) {
         ForegroundLocation(context,lifecycle,onFix={fix->
             location=GeoPoint(fix.latitude,fix.longitude)

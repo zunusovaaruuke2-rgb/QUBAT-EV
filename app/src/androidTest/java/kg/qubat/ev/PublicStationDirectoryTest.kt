@@ -26,7 +26,9 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
+import java.time.Instant
 import kotlin.math.abs
+import org.json.JSONObject
 
 class PublicStationDirectoryTest {
     @get:Rule val compose = createEmptyComposeRule()
@@ -34,18 +36,49 @@ class PublicStationDirectoryTest {
     @Test fun publicCatalogContainsRealLocationsAndNoSimulatedPorts() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val sites = loadPublicChargingSites(context)
-        assertTrue(sites.size >= 35)
+        assertTrue(sites.size >= 300)
+        assertTrue(sites.count { it.network == PublicNetwork.SPARK } >= 200)
+        assertTrue(sites.any { it.address?.contains("Ош") == true && it.knownConnectorCount != null })
+        assertTrue(sites.any { it.address?.contains("Талас") == true && it.knownConnectorCount != null })
         assertEquals(sites.size, sites.map { it.id }.toSet().size)
         assertTrue(sites.map { it.network }.containsAll(PublicNetwork.entries))
         val alaArcha = sites.single { it.id == "spark-ala-archa" }
         assertEquals(listOf("1", "2", "3", "4", "5"), alaArcha.equipment.map { it.number })
         assertEquals(10, alaArcha.knownConnectorCount)
         assertEquals("S", alaArcha.mapStation().mapLabel)
+        assertEquals(10, alaArcha.mapStation().mapConnectorCount)
+        assertEquals(List(10) { MarkerAvailability.UNAVAILABLE }, markerStates(alaArcha.mapStation()))
         assertEquals("CH", PublicNetwork.CHARGE24.marker)
         assertTrue(sites.all {
             it.point.lat in 39.0..43.4 && it.point.lon in 69.0..80.5 &&
                 it.source.startsWith("https://") && it.mapStation().connectors.isEmpty()
         })
+    }
+
+    @Test fun statusAcceptsFreshPortsAndUsesNeutralMarkersForStaleData() {
+        val snapshot = JSONObject("""{
+            "meta": {
+                "spark": {"source":"live", "updatedAt":"2026-12-27T09:00:00+00:00"},
+                "weway": {"source":"live", "updatedAt":"2026-12-27T08:55:00+00:00"}
+            },
+            "sites": [{"devices":[{"id":"spark:known", "connectors":[
+                {"connectorId":1, "status":"AVAILABLE", "percentage":18},
+                {"connectorId":2, "status":"CHARGING", "percentage":64}
+            ]}]}],
+            "stations": [{"id":"weway:old", "connectors":[{"status":"AVAILABLE"}]}]
+        }""")
+        val now = Instant.parse("2026-12-27T09:02:00Z")
+        val status = parsePublicStationStatus(snapshot, now)
+        assertEquals(setOf("spark:known"), status.keys)
+        assertEquals(listOf(null, 64), status.getValue("spark:known").map { it.percent })
+
+        val site = PublicChargingSite("test", "Точка", PublicNetwork.SPARK, null, null,
+            GeoPoint(42.0, 74.0), emptyList(), "https://tesla.bosh.kg/",
+            listOf(PublicCharger("1", 80, 2, "spark:known")))
+        assertEquals(listOf(MarkerAvailability.FREE, MarkerAvailability.OCCUPIED),
+            markerStates(site.withLivePorts(status).mapStation()))
+        assertEquals(List(2) { MarkerAvailability.UNAVAILABLE },
+            markerStates(site.withLivePorts(parsePublicStationStatus(snapshot, now.plusSeconds(190))).mapStation()))
     }
 
     private fun withPublicMap(action: (ActivityScenario<MainActivity>) -> Unit) {

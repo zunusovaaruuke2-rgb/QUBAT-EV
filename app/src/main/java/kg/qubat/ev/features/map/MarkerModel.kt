@@ -12,12 +12,17 @@ internal const val MARKER_SELECTED_SCALE=.8f
 internal data class MarkerSegment(val start:Float,val sweep:Float,val color:Int)
 
 internal fun markerAvailability(stateName:String):MarkerAvailability=when(stateName) {
-    "FREE"->MarkerAvailability.FREE
-    "CONNECTED","CHARGING","COMPLETED","BUSY","OCCUPIED"->MarkerAvailability.OCCUPIED
+    "FREE","AVAILABLE"->MarkerAvailability.FREE
+    "CONNECTED","CHARGING","COMPLETED","BUSY","OCCUPIED","FINISHING","PREPARING"->MarkerAvailability.OCCUPIED
     "RESERVED","RESERVING"->MarkerAvailability.RESERVED
     else->MarkerAvailability.UNAVAILABLE
 }
-internal fun markerStates(station:Station)=station.connectors.map{markerAvailability(it.state.name)}
+internal fun markerStates(station:Station):List<MarkerAvailability> {
+    if(station.mapLabel==null) return station.connectors.map { markerAvailability(it.state.name) }
+    return List(station.mapConnectorCount ?: 0) { index ->
+        markerAvailability(station.mapConnectorStates.getOrNull(index).orEmpty())
+    }
+}
 internal fun markerSegments(states:List<MarkerAvailability>):List<MarkerSegment> {
     if(states.isEmpty())return emptyList()
     val step=360f/states.size
