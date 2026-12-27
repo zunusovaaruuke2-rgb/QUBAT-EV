@@ -326,5 +326,236 @@
     "lat": 42.8592375,
     "lon": 74.6219844,
     "source": "https://www.google.com/maps/search/?api=1&query=Charge24&query_place_id=ChIJjaKPcQC3njgRDHfr7HPe2vg"
+  },
+  {
+    "id": "charge24-yandex-189443898435",
+    "network": "CHARGE24",
+    "title": "Токтогула",
+    "address": "Каракол, ул. Токтогула",
+    "lat": 42.485692,
+    "lon": 78.384163,
+    "source": "https://yandex.com/maps/org/charge24/189443898435/"
+  },
+  {
+    "id": "charge24-yandex-2203625024",
+    "network": "CHARGE24",
+    "title": "Бекмамата Осмонова, 113",
+    "address": "Токтогул, ул. Бекмамата Осмонова, 113",
+    "lat": 41.877388,
+    "lon": 72.953123,
+    "source": "https://yandex.com/maps/org/charge24/2203625024/",
+    "connectorCount": 8,
+    "connectors": [
+      "GB/T DC",
+      "GB/T AC"
+    ]
+  },
+  {
+    "id": "charge24-yandex-132626048035",
+    "network": "CHARGE24",
+    "title": "Токтосуна Тыныбекова, 92",
+    "address": "Бишкек, ул. Токтосуна Тыныбекова, 92",
+    "lat": 42.860342,
+    "lon": 74.567652,
+    "source": "https://yandex.com/maps/org/charge24/132626048035/"
+  },
+  {
+    "id": "charge24-yandex-145908097761",
+    "network": "CHARGE24",
+    "title": "Чокана Валиханова, 4",
+    "address": "Бишкек, ул. Чокана Валиханова, 4",
+    "lat": 42.862503,
+    "lon": 74.673725,
+    "source": "https://yandex.com/maps/org/charge24/145908097761/"
+  },
+  {
+    "id": "charge24-yandex-226439512431",
+    "network": "CHARGE24",
+    "title": "Саякбая Каралаева, 62/5",
+    "address": "Бишкек, ул. Саякбая Каралаева, 62/5",
+    "lat": 42.813889,
+    "lon": 74.639786,
+    "source": "https://yandex.com/maps/org/charge24/226439512431/"
+  },
+  {
+    "id": "charge24-yandex-206297815042",
+    "network": "CHARGE24",
+    "title": "Исы Ахунбаева, 202",
+    "address": "Бишкек, ул. Исы Ахунбаева, 202",
+    "lat": 42.843402,
+    "lon": 74.565433,
+    "source": "https://yandex.com/maps/org/charge24/206297815042/"
+  },
+  {
+    "id": "charge24-yandex-51708113948",
+    "network": "CHARGE24",
+    "title": "Кыдыр Аке, 8",
+    "address": "Каракол, ул. Кыдыр Аке, 8",
+    "lat": 42.505476,
+    "lon": 78.386426,
+    "source": "https://yandex.com/maps/org/charge24/51708113948/"
+  },
+  {
+    "id": "charge24-yandex-78512555425",
+    "network": "CHARGE24",
+    "title": "Саякбая Каралаева, 3",
+    "address": "Бишкек, ул. Саякбая Каралаева, 3",
+    "lat": 42.835376,
+    "lon": 74.6311,
+    "source": "https://yandex.com/maps/org/charge24/78512555425/"
+  },
+  {
+    "id": "charge24-yandex-8584435912",
+    "network": "CHARGE24",
+    "title": "Кыштообаева",
+    "address": "Каракол, ул. Кыштообаева",
+    "lat": 42.496163,
+    "lon": 78.397592,
+    "source": "https://yandex.com/maps/org/charge24/8584435912/"
+  },
+  {
+    "id": "charge24-yandex-60172569377",
+    "network": "CHARGE24",
+    "title": "Токтогула, 194",
+    "address": "Бишкек, ул. Токтогула, 194",
+    "lat": 42.872672,
+    "lon": 74.586642,
+    "source": "https://yandex.com/maps/org/charge24/60172569377/"
+  },
+  {
+    "id": "charge24-yandex-55062672594",
+    "network": "CHARGE24",
+    "title": "Чынгыза Айтматова, 237",
+    "address": "Бишкек, просп. Чынгыза Айтматова, 237",
+    "lat": 42.836327,
+    "lon": 74.584553,
+    "source": "https://yandex.com/maps/org/charge24/55062672594/",
+    "connectorCount": 6
+  },
+  {
+    "id": "charge24-yandex-95047845787",
+    "network": "CHARGE24",
+    "title": "Чуй, 610",
+    "address": "Бишкек, просп. Чуй, 610",
+    "lat": 42.875044,
+    "lon": 74.539624,
+    "source": "https://yandex.com/maps/org/charge24/95047845787/"
+  },
+  {
+    "id": "it_charge-yandex-216402547631",
+    "network": "IT_CHARGE",
+    "title": "Кызыл-Кыйская, 4",
+    "address": "Бишкек, ул. Кызыл-Кыйская, 4",
+    "lat": 42.900965,
+    "lon": 74.582546,
+    "source": "https://yandex.com/maps/org/it_charge/216402547631/"
+  },
+  {
+    "id": "it_charge-yandex-233545996430",
+    "network": "IT_CHARGE",
+    "title": "Турусбекова, 124/1",
+    "address": "Бишкек, ул. Турусбекова, 124/1",
+    "lat": 42.882947,
+    "lon": 74.58538,
+    "source": "https://yandex.com/maps/org/it_charge/233545996430/"
+  },
+  {
+    "id": "evion-yandex-114171062604",
+    "network": "EVION",
+    "title": "Касымбекова, 8Г/1",
+    "address": "Ош, ул. Касымбекова, 8Г/1",
+    "lat": 40.570006,
+    "lon": 72.796917,
+    "source": "https://yandex.com/maps/org/evion/114171062604/"
+  },
+  {
+    "id": "evion-yandex-152047228621",
+    "network": "EVION",
+    "title": "Бала-Чычкан · трасса Бишкек — Ош",
+    "address": "с. Бала-Чычкан, трасса Бишкек — Ош, 1/5",
+    "lat": 41.894865,
+    "lon": 72.907024,
+    "source": "https://yandex.com/maps/org/evion/152047228621/"
+  },
+  {
+    "id": "zaryadnaya_stantsiya-yandex-239588180292",
+    "network": "OTHER",
+    "title": "Зарядная станция · Чаек",
+    "address": "Нарынская обл., Жумгальский р-н, с. Чаек",
+    "lat": 41.924237,
+    "lon": 74.526317,
+    "source": "https://yandex.com/maps/org/zaryadnaya_stantsiya/239588180292/"
+  },
+  {
+    "id": "stantsiya_zaryadki_elektromobiley-yandex-132066453121",
+    "network": "OTHER",
+    "title": "Зарядная станция · Кадамжайский район",
+    "address": "Баткенская обл., Кадамжайский р-н",
+    "lat": 40.251326,
+    "lon": 72.106553,
+    "source": "https://yandex.com/maps/org/stantsiya_zaryadki_elektromobiley/132066453121/"
+  },
+  {
+    "id": "we_way-yandex-200886219762",
+    "network": "WEWAY",
+    "title": "Международный аэропорт Манас",
+    "address": "Аэропорт Манас",
+    "lat": 43.053696,
+    "lon": 74.470791,
+    "source": "https://yandex.com/maps/org/we_way/200886219762/"
+  },
+  {
+    "id": "charge24-yandex-94113333966",
+    "network": "CHARGE24",
+    "title": "Кыдыка Калдыбаева",
+    "address": "Балыкчы, ул. Кыдыка Калдыбаева",
+    "lat": 42.454458,
+    "lon": 76.183764,
+    "source": "https://yandex.com/maps/org/charge24/94113333966/"
+  },
+  {
+    "id": "charge24-yandex-128738657864",
+    "network": "CHARGE24",
+    "title": "Абдрахманова, 420",
+    "address": "Балыкчы, ул. Жусупа Абдрахманова, 420",
+    "lat": 42.467348,
+    "lon": 76.225817,
+    "source": "https://yandex.com/maps/org/charge24/128738657864/"
+  },
+  {
+    "id": "charge24-yandex-37544164707",
+    "network": "CHARGE24",
+    "title": "Абдрахманова, 361",
+    "address": "Балыкчы, ул. Жусупа Абдрахманова, 361",
+    "lat": 42.465665,
+    "lon": 76.221371,
+    "source": "https://yandex.com/maps/org/charge24/37544164707/"
+  },
+  {
+    "id": "charge24-yandex-129963778867",
+    "network": "CHARGE24",
+    "title": "Абдрахманова, 269А",
+    "address": "Балыкчы, ул. Жусупа Абдрахманова, 269А",
+    "lat": 42.459629,
+    "lon": 76.210302,
+    "source": "https://yandex.com/maps/org/charge24/129963778867/"
+  },
+  {
+    "id": "charge24-yandex-98027664025",
+    "network": "CHARGE24",
+    "title": "Аскара Шакирова, 30",
+    "address": "Ош, ул. Аскара Шакирова, 30",
+    "lat": 40.512636,
+    "lon": 72.819629,
+    "source": "https://yandex.com/maps/org/charge24/98027664025/"
+  },
+  {
+    "id": "charge24-yandex-234129237647",
+    "network": "CHARGE24",
+    "title": "Аскара Шакирова, 108А/2",
+    "address": "Ош, ул. Аскара Шакирова, 108А/2",
+    "lat": 40.513201,
+    "lon": 72.816964,
+    "source": "https://yandex.com/maps/org/charge24/234129237647/"
   }
 ]

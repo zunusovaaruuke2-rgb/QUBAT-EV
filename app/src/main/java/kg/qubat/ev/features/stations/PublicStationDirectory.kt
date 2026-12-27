@@ -13,6 +13,7 @@ internal enum class PublicNetwork(val label: String, val marker: String, val app
     EVION("EVION", "E", "kg.evion.app"),
     REDPAY("RED Petroleum · RedPay", "R", "kg.redpay"),
     EVOX("EVOX", "X", "com.evox.app"),
+    IT_CHARGE("IT Charge", "IT"),
     OTHER("Другие", "•")
 }
 
@@ -34,11 +35,12 @@ internal data class PublicChargingSite(
     val connectorTypes: List<String>,
     val source: String,
     val equipment: List<PublicCharger>,
+    val reportedConnectorCount: Int? = null,
 ) {
     val operatorLabel: String get() = if (network == PublicNetwork.OTHER) operator ?: "Оператор не указан" else network.label
     val knownConnectorCount: Int?
         get() = equipment.takeIf { it.isNotEmpty() && it.all { charger -> charger.connectorCount != null } }
-            ?.sumOf { requireNotNull(it.connectorCount) }
+            ?.sumOf { requireNotNull(it.connectorCount) } ?: reportedConnectorCount
 
     // Directory ports describe third-party availability without entering the charging workflow.
     fun mapStation() = Station(id, address.orEmpty(), title, point, emptyList(), powerKw = 0,
@@ -71,6 +73,7 @@ internal fun loadPublicChargingSites(context: Context): List<PublicChargingSite>
                 point = GeoPoint(row.getDouble("lat"), row.getDouble("lon")),
                 connectorTypes = if (types == null) emptyList() else (0 until types.length()).map { types.getString(it) },
                 source = row.getString("source"),
+                reportedConnectorCount = row.optInt("connectorCount").takeIf { it > 0 },
                 equipment = if (equipment == null) emptyList() else (0 until equipment.length()).map { unit ->
                     val charger = equipment.getJSONObject(unit)
                     PublicCharger(

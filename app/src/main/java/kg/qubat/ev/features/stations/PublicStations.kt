@@ -59,10 +59,11 @@ internal fun PublicStationSummary(site: PublicChargingSite, location: GeoPoint? 
     AppText(site.title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
     AppText(site.operatorLabel, color = Lime, fontSize = 13.sp)
     site.address?.let { AppText(it, color = Muted, fontSize = 13.sp) }
-    if (site.equipment.isNotEmpty()) {
-        val ports = site.knownConnectorCount?.let { " · Разъёмов $it" }.orEmpty()
-        AppText("Аппаратов ${site.equipment.size}$ports", color = Muted, fontSize = 12.sp)
-    }
+    val specs = listOfNotNull(
+        site.equipment.size.takeIf { it > 0 }?.let { "Аппаратов $it" },
+        site.knownConnectorCount?.let { "Разъёмов $it" },
+    )
+    if (specs.isNotEmpty()) AppText(specs.joinToString(" · "), color = Muted, fontSize = 12.sp)
     val ports = site.equipment.flatMap { it.ports }
     val reported = ports.count { it.state.isNotBlank() && it.state != "UNKNOWN" }
     if (reported > 0) {
@@ -132,6 +133,9 @@ internal fun PublicStationDetails(site: PublicChargingSite, onDismiss: () -> Uni
                 AppText(site.operatorLabel, color = Lime)
                 site.address?.let { AppText(it) }
                 if (site.connectorTypes.isNotEmpty()) AppText(site.connectorTypes.joinToString(" · "), color = Muted)
+                if (site.equipment.isEmpty()) {
+                    site.knownConnectorCount?.let { AppText("Разъёмов $it", color = Muted) }
+                }
                 PublicStationEquipment(site, showPorts = true)
                 if (site.equipment.none { it.ports.isNotEmpty() }) {
                     AppText("Текущий статус уточняйте у оператора.", color = Muted)

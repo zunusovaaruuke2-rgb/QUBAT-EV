@@ -49,6 +49,9 @@ class PublicStationDirectoryTest {
         assertEquals(10, alaArcha.mapStation().mapConnectorCount)
         assertEquals(List(10) { MarkerAvailability.UNAVAILABLE }, markerStates(alaArcha.mapStation()))
         assertEquals("CH", PublicNetwork.CHARGE24.marker)
+        val toktogul = sites.single { it.id == "charge24-yandex-2203625024" }
+        assertEquals(8, toktogul.knownConnectorCount)
+        assertTrue(toktogul.equipment.isEmpty())
         assertTrue(sites.all {
             it.point.lat in 39.0..43.4 && it.point.lon in 69.0..80.5 &&
                 it.source.startsWith("https://") && it.mapStation().connectors.isEmpty()
