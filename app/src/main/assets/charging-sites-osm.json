@@ -1,0 +1,122 @@
+[
+  {
+    "id": "osm-node-10122974625",
+    "title": "Spark",
+    "network": "SPARK",
+    "operator": "Spark",
+    "address": "",
+    "lat": 42.6501478,
+    "lon": 77.1237612,
+    "source": "https://www.openstreetmap.org/node/10122974625"
+  },
+  {
+    "id": "osm-node-10974320494",
+    "title": "Зарядная станция",
+    "network": "OTHER",
+    "operator": "",
+    "address": "",
+    "lat": 42.8753999,
+    "lon": 74.5926383,
+    "source": "https://www.openstreetmap.org/node/10974320494"
+  },
+  {
+    "id": "osm-node-12117204388",
+    "title": "Spark",
+    "network": "SPARK",
+    "operator": "Spark",
+    "address": "",
+    "lat": 40.5207041,
+    "lon": 72.8022672,
+    "source": "https://www.openstreetmap.org/node/12117204388"
+  },
+  {
+    "id": "osm-node-12120364233",
+    "title": "ENRG",
+    "network": "OTHER",
+    "operator": "ENRG",
+    "address": "",
+    "lat": 42.5624545,
+    "lon": 74.4830308,
+    "source": "https://www.openstreetmap.org/node/12120364233"
+  },
+  {
+    "id": "osm-node-13140416805",
+    "title": "Зарядная станция",
+    "network": "OTHER",
+    "operator": "",
+    "address": "",
+    "lat": 42.508871,
+    "lon": 75.834106,
+    "source": "https://www.openstreetmap.org/node/13140416805"
+  },
+  {
+    "id": "osm-node-13956107478",
+    "title": "Spark",
+    "network": "SPARK",
+    "operator": "Spark",
+    "address": "",
+    "lat": 42.8634132,
+    "lon": 74.586638,
+    "source": "https://www.openstreetmap.org/node/13956107478"
+  },
+  {
+    "id": "osm-node-14135556750",
+    "title": "Зарядная станция",
+    "network": "OTHER",
+    "operator": "",
+    "address": "Тогуздак улица 21",
+    "lat": 42.8153655,
+    "lon": 74.5665568,
+    "source": "https://www.openstreetmap.org/node/14135556750"
+  },
+  {
+    "id": "osm-node-14141196454",
+    "title": "Зарядная станция",
+    "network": "OTHER",
+    "operator": "",
+    "address": "",
+    "lat": 42.8760297,
+    "lon": 74.658783,
+    "source": "https://www.openstreetmap.org/node/14141196454"
+  },
+  {
+    "id": "osm-node-14155539702",
+    "title": "Зарядная станция",
+    "network": "OTHER",
+    "operator": "",
+    "address": "",
+    "lat": 42.3428726,
+    "lon": 78.0070705,
+    "source": "https://www.openstreetmap.org/node/14155539702"
+  },
+  {
+    "id": "osm-node-14159230121",
+    "title": "Зарядная станция",
+    "network": "OTHER",
+    "operator": "",
+    "address": "",
+    "lat": 41.4240077,
+    "lon": 76.0183175,
+    "source": "https://www.openstreetmap.org/node/14159230121"
+  },
+  {
+    "id": "osm-node-14159403861",
+    "title": "Зарядная станция",
+    "network": "OTHER",
+    "operator": "",
+    "address": "",
+    "lat": 41.4263779,
+    "lon": 76.0017963,
+    "source": "https://www.openstreetmap.org/node/14159403861"
+  },
+  {
+    "id": "osm-way-1561965170",
+    "title": "Зарядная станция",
+    "network": "OTHER",
+    "operator": "",
+    "address": "",
+    "lat": 42.85681744,
+    "lon": 74.63849124,
+    "source": "https://www.openstreetmap.org/way/1561965170"
+  }
+]

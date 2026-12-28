@@ -111,7 +111,8 @@ class PartnerCabinetTest {
             compose.waitForIdle()
             scroll("network-report-summary")
             compose.onNodeWithTag("network-search").assertDoesNotExist()
-            scroll("network-report-details").performClick()
+            compose.onNodeWithTag("network-reports-scroll").performScrollToKey("details")
+            compose.onNodeWithTag("network-report-details").assertIsDisplayed().performClick()
             compose.waitUntil(5000){compose.onAllNodesWithText("Скрыть зарядки").fetchSemanticsNodes().isNotEmpty()}
             scroll("network-page-next").assertIsEnabled().performClick()
             compose.waitUntil(5000){compose.onAllNodes(hasTestTag("network-page-label") and hasText("2 / 4")).fetchSemanticsNodes().isNotEmpty()}

@@ -1,0 +1,9 @@
+charging-sites-osm.json
+© OpenStreetMap contributors — https://www.openstreetmap.org/copyright
+
+Adapted from the Kyrgyzstan extract distributed by Geofabrik:
+https://download.geofabrik.de/asia/kyrgyzstan.html
+
+The derivative charging-station data in that JSON file is distributed under
+the Open Data Commons Open Database License (ODbL) version 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/

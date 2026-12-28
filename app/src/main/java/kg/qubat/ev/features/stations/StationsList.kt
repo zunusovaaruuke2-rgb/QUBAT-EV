@@ -71,7 +71,7 @@ import androidx.compose.ui.unit.sp
     if(filters) StationFilterSheet(stations.size,city,minPower,statusName,onCity,onPower,onStatus) {filters=false}
 }
 
-@Composable fun StationSearchControls(query:String,onQuery:(String)->Unit,onFilters:()->Unit,filterDescription:String) {
+@Composable fun StationSearchControls(query:String,onQuery:(String)->Unit,onFilters:()->Unit,filterDescription:String,title:String?=null) {
     var expanded by rememberSaveable {mutableStateOf(false)}
     val keyboard=LocalSoftwareKeyboardController.current
     val focus=remember {androidx.compose.ui.focus.FocusRequester()}
@@ -87,7 +87,11 @@ import androidx.compose.ui.unit.sp
             DepthSurface(shape=RoundedCornerShape(16.dp),color=SurfaceGreen,shadowElevation=3.dp) {
                 PressIconButton(onClick={expanded=true}) {AppIcon(Icons.Default.Search,"Поиск станции",tint=Lime)}
             }
-            if(query.isNotBlank()) AppText(query,modifier=Modifier.weight(1f),maxLines=1,fontSize=13.sp) else Spacer(Modifier.weight(1f))
+            when {
+                query.isNotBlank() -> AppText(query,modifier=Modifier.weight(1f),maxLines=1,fontSize=13.sp)
+                title!=null -> AppText(title,modifier=Modifier.weight(1f),maxLines=1,fontSize=16.sp)
+                else -> Spacer(Modifier.weight(1f))
+            }
             DepthSurface(shape=RoundedCornerShape(16.dp),color=SurfaceGreen) {ThemeToggle()}
             DepthSurface(shape=RoundedCornerShape(16.dp),color=SurfaceGreen) {PressIconButton(onClick=onFilters) {AppIcon(Icons.Default.Settings,filterDescription,tint=Lime)}}
         }

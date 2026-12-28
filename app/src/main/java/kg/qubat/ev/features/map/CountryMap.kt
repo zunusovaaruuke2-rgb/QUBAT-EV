@@ -45,7 +45,9 @@ import com.google.maps.android.compose.*
                 LaunchedEffect(s.point){state.position=LatLng(s.point.lat,s.point.lon)}
                 Marker(state=state,icon=remember(markerStatusKey(s),frame) {
                     BitmapDescriptorFactory.fromBitmap(stationMarker(s,frame.toFloat()/MARKER_ANIMATION_FRAMES))
-                },title="ДЕМО · ${s.city}",snippet="${s.availableConnectors} из ${s.connectorCount} свободно",onClick={onSelect(s);true})
+                },title=if(s.mapLabel==null) "ДЕМО · ${s.city}" else s.title,
+                    snippet=if(s.mapLabel==null) "${s.availableConnectors} из ${s.connectorCount} свободно" else s.city,
+                    onClick={onSelect(s);true})
             }}
             location?.let {Marker(state=remember(it) {MarkerState(position=LatLng(it.lat,it.lon))},title="Вы здесь",anchor=androidx.compose.ui.geometry.Offset(.5f,.5f),icon=remember {BitmapDescriptorFactory.fromBitmap(userLocationMarker())})}
         }
