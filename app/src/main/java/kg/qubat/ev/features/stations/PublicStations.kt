@@ -76,7 +76,7 @@ internal fun PublicStationSummary(site: PublicChargingSite, location: GeoPoint? 
     )
     if (specs.isNotEmpty()) AppText(specs.joinToString(" · "), color = Muted, fontSize = 12.sp)
     val ports = site.equipment.flatMap { it.ports }
-    val reported = ports.count { it.state.isNotBlank() && it.state != "UNKNOWN" }
+    val reported = ports.count { markerAvailability(it.state) != MarkerAvailability.UNKNOWN }
     if (reported > 0) {
         val free = ports.count { it.state == "AVAILABLE" }
         AppText("Свободно ${free} · Статус известен для ${reported}", color = Lime, fontSize = 12.sp)
@@ -114,8 +114,9 @@ internal fun PublicStationMapEquipment(
     refreshing: Boolean,
     onRefresh: () -> Unit,
 ) {
-    val livePorts = site.equipment.flatMap { it.ports }
-    val updatedAt = livePorts.maxOfOrNull { it.updatedAt }
+    val reportedPorts = site.equipment.flatMap { it.ports }
+        .filter { markerAvailability(it.state) != MarkerAvailability.UNKNOWN }
+    val updatedAt = reportedPorts.maxOfOrNull { it.updatedAt }
     if (site.equipment.isNotEmpty()) {
         Column(
             Modifier.fillMaxWidth().heightIn(max = 184.dp)
@@ -164,7 +165,7 @@ internal fun PublicStationMapEquipment(
                 val time = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault()).format(updatedAt)
                 "Данные оператора на $time"
             }
-            else -> "Онлайн-статус пока недоступен"
+            else -> "Нет свежих данных от ${site.operatorLabel}"
         }
         AppText(status, Modifier.weight(1f), color = Muted, fontSize = 12.sp)
         if (site.equipment.any { it.liveId != null }) {

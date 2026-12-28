@@ -55,7 +55,7 @@ class PublicStationDirectoryTest {
         assertEquals(10, alaArcha.knownConnectorCount)
         assertEquals("S", alaArcha.mapStation().mapLabel)
         assertEquals(10, alaArcha.mapStation().mapConnectorCount)
-        assertEquals(List(10) { MarkerAvailability.UNAVAILABLE }, markerStates(alaArcha.mapStation()))
+        assertEquals(List(10) { MarkerAvailability.UNKNOWN }, markerStates(alaArcha.mapStation()))
         assertEquals("CH", PublicNetwork.CHARGE24.marker)
         val toktogul = sites.single { it.id == "charge24-yandex-2203625024" }
         assertEquals(8, toktogul.knownConnectorCount)
@@ -96,8 +96,21 @@ class PublicStationDirectoryTest {
             listOf(PublicCharger("1", 80, 2, "spark:known")))
         assertEquals(listOf(MarkerAvailability.FREE, MarkerAvailability.OCCUPIED),
             markerStates(site.withLivePorts(status).mapStation()))
-        assertEquals(List(2) { MarkerAvailability.UNAVAILABLE },
+        assertEquals(List(2) { MarkerAvailability.UNKNOWN },
             markerStates(site.withLivePorts(parsePublicStationStatus(snapshot, now.plusSeconds(190))).mapStation()))
+    }
+
+    @Test fun missingStatusMarkerUsesBlueInsteadOfTheOfflinePalette() {
+        val unknown = renderConnectorMarker(List(10) { MarkerAvailability.UNKNOWN }, label = "CH")
+        val offline = renderConnectorMarker(List(10) { MarkerAvailability.UNAVAILABLE }, label = "CH")
+        val colours = IntArray(MARKER_BITMAP_SIZE * MARKER_BITMAP_SIZE)
+
+        unknown.getPixels(colours, 0, unknown.width, 0, 0, unknown.width, unknown.height)
+        assertTrue(MarkerAvailability.UNKNOWN.argb in colours)
+        assertTrue(MarkerAvailability.UNAVAILABLE.argb !in colours)
+        offline.getPixels(colours, 0, offline.width, 0, 0, offline.width, offline.height)
+        assertTrue(MarkerAvailability.UNAVAILABLE.argb in colours)
+        assertTrue(MarkerAvailability.UNKNOWN.argb !in colours)
     }
 
     private fun withPublicMap(action: (ActivityScenario<MainActivity>) -> Unit) {

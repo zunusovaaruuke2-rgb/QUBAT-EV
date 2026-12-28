@@ -14,6 +14,8 @@ internal fun renderConnectorMarker(states:List<MarkerAvailability>,selectionProg
     val canvas=Canvas(bitmap)
     canvas.scale(MARKER_BITMAP_SIZE/112f,MARKER_BITMAP_SIZE/112f)
     canvas.scale(markerScale(progress),markerScale(progress),56f,51f)
+    val unknown = label != null && states.all { it == MarkerAvailability.UNKNOWN }
+    if (unknown) canvas.scale(.82f, .82f, 56f, 51f)
     val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     // Concentric translucent shadows avoid bitmap blur/filter allocations during animation.
     paint.color=0x09000000;canvas.drawCircle(56f,56f,51f,paint)
@@ -25,7 +27,12 @@ internal fun renderConnectorMarker(states:List<MarkerAvailability>,selectionProg
     paint.color=0xFF173B37.toInt();canvas.drawCircle(56f,51f,46.5f,paint)
     val ring=RectF(17.5f,12.5f,94.5f,89.5f)
     paint.style=Paint.Style.STROKE;paint.strokeWidth=13f;paint.strokeCap=Paint.Cap.BUTT
-    val segments=markerSegments(states)
+    val segments=if(unknown) emptyList() else markerSegments(states)
+    if (unknown) {
+        paint.color=MarkerAvailability.UNKNOWN.argb
+        paint.strokeWidth=3f
+        canvas.drawCircle(56f,51f,43f,paint)
+    }
     segments.forEach{segment->
         paint.color=segment.color
         canvas.drawArc(ring,segment.start,segment.sweep,false,paint)
@@ -36,7 +43,7 @@ internal fun renderConnectorMarker(states:List<MarkerAvailability>,selectionProg
     segments.forEach{segment->canvas.drawArc(highlight,segment.start,segment.sweep,false,paint)}
     paint.style=Paint.Style.FILL
     paint.color=if(label==null) 0xFF173B37.toInt() else 0xFFFFF4E2.toInt()
-    canvas.drawCircle(56f,51f,if(label!=null && states.isEmpty()) 42f else 31f,paint)
+    canvas.drawCircle(56f,51f,if(unknown) 37f else 31f,paint)
     val numberAlpha=if(label!=null) 255 else ((1f-progress*2f).coerceIn(0f,1f)*255).toInt()
     if(numberAlpha>0) {
         paint.color=if(label==null) Color.WHITE else 0xFF16363A.toInt();paint.alpha=numberAlpha
@@ -47,6 +54,13 @@ internal fun renderConnectorMarker(states:List<MarkerAvailability>,selectionProg
         val width=paint.measureText(number)
         if(width>52f)paint.textSize*=52f/width
         canvas.drawText(number,56f,51f-(paint.ascent()+paint.descent())/2,paint)
+    }
+    if (unknown) {
+        paint.color=MarkerAvailability.UNKNOWN.argb
+        canvas.drawCircle(23f,19f,13f,paint)
+        paint.color=0xFF122D45.toInt()
+        paint.textSize=20f
+        canvas.drawText("?",23f,19f-(paint.ascent()+paint.descent())/2,paint)
     }
     val checkAlpha=if(label!=null) 0 else ((progress*2f-1f).coerceIn(0f,1f)*255).toInt()
     if(label!=null && states.isNotEmpty()) {

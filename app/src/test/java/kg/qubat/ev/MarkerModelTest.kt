@@ -9,7 +9,8 @@ class MarkerModelTest {
         listOf("CONNECTED","CHARGING","COMPLETED").forEach{assertEquals(MarkerAvailability.OCCUPIED,markerAvailability(it))}
         assertEquals(0xFFEF594D.toInt(),markerAvailability("CHARGING").argb)
         assertEquals(0xFFF5A43D.toInt(),markerAvailability("RESERVED").argb)
-        listOf("ERROR","OFFLINE","UNKNOWN").forEach{assertEquals(MarkerAvailability.UNAVAILABLE,markerAvailability(it))}
+        listOf("ERROR","OFFLINE","FAULTED","OUTOFORDER","UNAVAILABLE").forEach{assertEquals(MarkerAvailability.UNAVAILABLE,markerAvailability(it))}
+        listOf("UNKNOWN","","UNRECOGNIZED").forEach{assertEquals(MarkerAvailability.UNKNOWN,markerAvailability(it))}
         assertEquals(0xFF96A0AA.toInt(),markerAvailability("ERROR").argb)
     }
     @Test fun supportsRequestedCountsAndLargeLocationsWithEqualPositiveSegments() {

@@ -1,10 +1,12 @@
 package kg.qubat.ev
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -13,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,6 +72,7 @@ import androidx.compose.ui.unit.sp
                     }) {AppText("Настройки геопозиции",fontSize=12.sp)}
                 }
             }
+            if (publicSites != null && selected == null && stations.isNotEmpty()) PublicMapStatusLegend()
             if(publicSites==null) DepthSurface(shape=RoundedCornerShape(10.dp),color=SurfaceGreen.copy(alpha=.94f)) {AppText("ДЕМО",modifier=Modifier.padding(horizontal=10.dp,vertical=6.dp),fontSize=11.sp,color=Muted)}
             if(selectedPublicSite!=null && selected!=null) {
                 DepthSurface(modifier=Modifier.testTag("map-station-card"),shape=RoundedCornerShape(24.dp),color=SurfaceGreen,shadowElevation=8.dp) {
@@ -105,4 +109,38 @@ import androidx.compose.ui.unit.sp
         }
     }
     if(filters) StationFilterSheet(stations.size,null,minPower,statusName,onCity,onPower,onStatus) {filters=false}
+}
+
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PublicMapStatusLegend() {
+    val entries = listOf(
+        MarkerAvailability.FREE to "Свободен",
+        MarkerAvailability.OCCUPIED to "Занят",
+        MarkerAvailability.RESERVED to "Бронь",
+        MarkerAvailability.UNAVAILABLE to "Недоступен",
+        MarkerAvailability.UNKNOWN to "Нет данных",
+    )
+    DepthSurface(shape = RoundedCornerShape(12.dp), color = SurfaceGreen) {
+        FlowRow(
+            Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            for ((availability, label) in entries) {
+                val color = Color(availability.argb)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (availability == MarkerAvailability.UNKNOWN) {
+                        Box(Modifier.size(13.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
+                            AppText("?", color = Color(0xFF122D45), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Spacer(Modifier.size(8.dp).background(color, CircleShape))
+                    }
+                    AppText(label, color = Muted, fontSize = 11.sp)
+                }
+            }
+        }
+    }
 }

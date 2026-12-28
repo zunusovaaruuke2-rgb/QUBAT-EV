@@ -3,7 +3,8 @@ package kg.qubat.ev
 /** Map presentation only; charging states, reservations and billing are not changed here. */
 internal enum class MarkerAvailability(val argb:Int) {
     FREE(0xFF25BB7D.toInt()), OCCUPIED(0xFFEF594D.toInt()),
-    RESERVED(0xFFF5A43D.toInt()), UNAVAILABLE(0xFF96A0AA.toInt())
+    RESERVED(0xFFF5A43D.toInt()), UNAVAILABLE(0xFF96A0AA.toInt()),
+    UNKNOWN(0xFF83ADD3.toInt())
 }
 internal const val MARKER_BITMAP_SIZE=146
 internal const val MARKER_ANIMATION_MS=200L
@@ -15,7 +16,8 @@ internal fun markerAvailability(stateName:String):MarkerAvailability=when(stateN
     "FREE","AVAILABLE"->MarkerAvailability.FREE
     "CONNECTED","CHARGING","COMPLETED","BUSY","OCCUPIED","FINISHING","PREPARING"->MarkerAvailability.OCCUPIED
     "RESERVED","RESERVING"->MarkerAvailability.RESERVED
-    else->MarkerAvailability.UNAVAILABLE
+    "OFFLINE","UNAVAILABLE","FAULTED","OUTOFORDER","ERROR"->MarkerAvailability.UNAVAILABLE
+    else->MarkerAvailability.UNKNOWN
 }
 internal fun markerStates(station:Station):List<MarkerAvailability> {
     if(station.mapLabel==null) return station.connectors.map { markerAvailability(it.state.name) }

@@ -20,7 +20,7 @@ internal data class PublicPort(val number: Int, val state: String, val percent: 
         "OCCUPIED" -> "Занят"
         "FINISHING" -> "Завершает зарядку"
         "PREPARING" -> "Подключён"
-        "FAULTED", "OUTOFORDER", "UNAVAILABLE" -> "Недоступен"
+        "FAULTED", "OUTOFORDER", "OFFLINE", "UNAVAILABLE", "ERROR" -> "Недоступен"
         "RESERVED" -> "Забронирован"
         else -> "Статус неизвестен"
     }
@@ -85,7 +85,7 @@ internal fun parsePublicStationStatus(json: JSONObject, now: Instant): Map<Strin
                     .takeIf { it in 0.0..100.0 && state in chargeStates }
                     ?.roundToInt()
                 PublicPort(connector.optInt("connectorId", index + 1), state, percent, updatedAt)
-            }
+            }.sortedBy { it.number }
             if (ports.isNotEmpty()) put(id, ports)
         }
     }
