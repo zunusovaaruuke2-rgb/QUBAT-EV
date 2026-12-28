@@ -37,7 +37,14 @@ class PublicStationDirectoryTest {
     @Test fun publicCatalogContainsRealLocationsAndNoSimulatedPorts() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val sites = loadPublicChargingSites(context)
-        assertTrue(sites.size >= 300)
+        assertTrue(sites.size >= 500)
+        val charge24 = sites.filter { it.network == PublicNetwork.CHARGE24 }
+        assertTrue(charge24.size >= 200)
+        assertTrue(charge24.sumOf { it.equipment.size } >= 429)
+        val asman = sites.single { it.title == "Асман (ниже)" }
+        assertEquals(listOf("1", "2", "3", "4", "5"), asman.equipment.map { it.number })
+        assertEquals(10, asman.knownConnectorCount)
+        assertTrue(asman.equipment.all { it.powerKw == 80 })
         assertTrue(sites.count { it.network == PublicNetwork.SPARK } >= 200)
         assertTrue(sites.any { it.address?.contains("Ош") == true && it.knownConnectorCount != null })
         assertTrue(sites.any { it.address?.contains("Талас") == true && it.knownConnectorCount != null })
@@ -52,7 +59,7 @@ class PublicStationDirectoryTest {
         assertEquals("CH", PublicNetwork.CHARGE24.marker)
         val toktogul = sites.single { it.id == "charge24-yandex-2203625024" }
         assertEquals(8, toktogul.knownConnectorCount)
-        assertTrue(toktogul.equipment.isEmpty())
+        assertEquals(4, toktogul.equipment.size)
         assertTrue(sites.all {
             it.point.lat in 39.0..43.4 && it.point.lon in 69.0..80.5 &&
                 it.source.startsWith("https://") && it.mapStation().connectors.isEmpty()
@@ -63,18 +70,26 @@ class PublicStationDirectoryTest {
         val snapshot = JSONObject("""{
             "meta": {
                 "spark": {"source":"live", "updatedAt":"2026-12-27T09:00:00+00:00"},
-                "weway": {"source":"live", "updatedAt":"2026-12-27T08:55:00+00:00"}
+                "weway": {"source":"live", "updatedAt":"2026-12-27T08:55:00+00:00"},
+                "charge24": {"source":"snapshot", "updatedAt":"2026-12-27T09:01:00+00:00"}
             },
             "sites": [{"devices":[{"id":"spark:known", "connectors":[
                 {"connectorId":1, "status":"AVAILABLE", "percentage":18},
                 {"connectorId":2, "status":"CHARGING", "percentage":64}
             ]}]}],
-            "stations": [{"id":"weway:old", "connectors":[{"status":"AVAILABLE"}]}]
+            "stations": [
+                {"id":"weway:old", "connectors":[{"status":"AVAILABLE"}]},
+                {"id":"charge24:catalog-only", "connectors":[{"status":"CHARGING","percentage":76}]}
+            ]
         }""")
         val now = Instant.parse("2026-12-27T09:02:00Z")
         val status = parsePublicStationStatus(snapshot, now)
         assertEquals(setOf("spark:known"), status.keys)
         assertEquals(listOf(null, 64), status.getValue("spark:known").map { it.percent })
+        val port = snapshot.getJSONArray("sites").getJSONObject(0).getJSONArray("devices")
+            .getJSONObject(0).getJSONArray("connectors").getJSONObject(1)
+        port.put("percentage", 65)
+        assertEquals(65, parsePublicStationStatus(snapshot, now).getValue("spark:known")[1].percent)
 
         val site = PublicChargingSite("test", "Точка", PublicNetwork.SPARK, null, null,
             GeoPoint(42.0, 74.0), emptyList(), "https://tesla.bosh.kg/",
@@ -107,10 +122,10 @@ class PublicStationDirectoryTest {
         compose.onNodeWithTag("stations-list").performScrollToKey("spark-ala-archa")
         compose.onNodeWithTag("public-station-spark-ala-archa").assertIsDisplayed().performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Открыть приложение оператора", useUnmergedTree = true)
+            compose.onAllNodesWithText("Перейти в Spark", useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Открыть приложение оператора", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Перейти в Spark", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Маршрут в 2ГИС", useUnmergedTree = true).assertIsDisplayed()
     }
 
@@ -158,7 +173,7 @@ class PublicStationDirectoryTest {
             compose.onAllNodesWithTag(equipmentTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag(equipmentTag, useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("Аппарат №5", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Перейти в Spark", useUnmergedTree = true).assertIsDisplayed()
     }
 
     private fun findMapView(view: View): MapView? {

@@ -12,7 +12,7 @@ ASSETS = Path(__file__).resolve().parents[1] / 'app/src/main/assets'
 SOURCE = 'https://tesla.bosh.kg/'
 NETWORKS = {
     'SPARK KG': 'SPARK', 'WeWay': 'WEWAY', 'TazaTok': 'TAZATOK',
-    'EVION': 'EVION', 'RedPay': 'REDPAY',
+    'EVION': 'EVION', 'RedPay': 'REDPAY', 'Charge24': 'CHARGE24',
 }
 CONNECTOR_NAMES = {
     'GBT_DC': 'GB/T DC', 'GB/T': 'GB/T DC', 'GB/T (DC)': 'GB/T DC',
@@ -33,7 +33,21 @@ def legacy_point(row):
 
 
 def place_name(device):
-    return re.split(r'\s+№\s*\d+', device['name'], maxsplit=1)[0].strip()
+    name = re.split(r'\s+№\s*\d+', device['name'], maxsplit=1)[0].strip()
+    if device['operator'] == 'Charge24':
+        name = re.sub(r'(?<=\S)(?:\s+|-)\d+(?=\s*\([^()]*\)$|$)', '', name)
+    return name
+
+
+def device_number(device):
+    explicit = re.search(r'№\s*(\d+)', device['name'])
+    if explicit:
+        return int(explicit[1])
+    if device['operator'] == 'Charge24':
+        suffix = re.search(r'(?:\s+|-)(\d+)(?:\s*\([^()]*\))?$', device['name'])
+        if suffix:
+            return int(suffix[1])
+    return None
 
 
 def address_key(row):
@@ -50,6 +64,10 @@ def same_site(first, second):
         return True
     # Short/long spellings of one address can differ by a district and city suffix.
     if distance <= 45 and place_name(first).casefold() == place_name(second).casefold():
+        if first['operator'] == 'Charge24':
+            numbers = {device_number(first), device_number(second)}
+            if len(numbers) == 2 and None not in numbers:
+                return True
         house = re.compile(r'\d+(?:/\d+)*[а-яa-z]?(?=,|\s|$)')
         first_number = house.search(first.get('address', '').lower())
         second_number = house.search(second.get('address', '').lower())
@@ -62,8 +80,7 @@ def public_device(device):
 
 
 def by_number(device):
-    match = re.search(r'№\s*(\d+)', device['name'])
-    return int(match[1]) if match else 0, device['id']
+    return device_number(device) or 0, device['id']
 
 
 def build_site(network, title, address, point, devices):
@@ -75,11 +92,12 @@ def build_site(network, title, address, point, devices):
         if port.get('type') and port.get('type') not in {'UNKNOWN', 'C_G105'}
     }
     equipment = []
+    numbers = [device_number(device) for device in devices]
+    unique_numbers = None not in numbers and len(set(numbers)) == len(devices)
     for index, device in enumerate(devices, start=1):
-        number = re.search(r'№\s*(\d+)', device['name'])
         power = re.search(r'\bDC\s*(\d+)', device['name'], re.I)
         equipment.append({
-            'number': number[1] if number else str(index),
+            'number': str(numbers[index - 1] if unique_numbers else index),
             'powerKw': device.get('powerKw') or (int(power[1]) if power else None),
             'connectorCount': device.get('totalConnectors'),
             'liveId': device['id'],
@@ -122,16 +140,24 @@ def import_snapshot(snapshot):
     for network, devices in groups:
         primary = min(devices, key=lambda candidate: sum(distance_m(candidate, other) for other in devices))
         title = place_name(primary) if len(devices) > 1 else primary['name']
-        rows.append(build_site(network, title, primary['address'], primary, devices))
+        address = max((device['address'] for device in devices), key=len)
+        rows.append(build_site(network, title, address, primary, devices))
 
     # Preserve existing catalog IDs and search names where the source confirms the same location.
+    matched_ids = set()
     for row in json.loads((ASSETS / 'charging-sites-operators.json').read_text()):
-        candidates = [site for site in rows if site['network'] == row['network']]
+        candidates = [
+            site for site in rows if site['network'] == row['network'] and site['id'] not in matched_ids
+        ]
         if not candidates:
             continue
         nearest = min(candidates, key=lambda site: distance_m(legacy_point(site), legacy_point(row)))
         if distance_m(legacy_point(nearest), legacy_point(row)) <= 45:
-            nearest.update(id=row['id'], title=row['title'], address=row['address'])
+            if row['network'] == 'CHARGE24':
+                nearest['id'] = row['id']
+            else:
+                nearest.update(id=row['id'], title=row['title'], address=row['address'])
+            matched_ids.add(nearest['id'])
 
     return sorted(rows, key=lambda site: (site['network'], site['title'].casefold(), site['id']))
 
@@ -143,7 +169,8 @@ def main():
     payload = json.loads(args.snapshot.read_text())
     for name in NETWORKS.values():
         metadata = payload['meta'].get(name.lower(), {})
-        if metadata.get('source') != 'live' or not metadata.get('updatedAt'):
+        accepted = {'live', 'snapshot'} if name == 'CHARGE24' else {'live'}
+        if metadata.get('source') not in accepted or not metadata.get('updatedAt'):
             parser.error(f'{name} snapshot is unavailable')
         datetime.fromisoformat(metadata['updatedAt'])
     rows = import_snapshot(payload)

@@ -27,10 +27,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.maps.android.compose.*
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private enum class Tab(val label: String,val icon: ImageVector) {
     HOME("Карта",Icons.Default.Map), STATIONS("Список",Icons.Default.List), CHARGE("Зарядка",Icons.Default.PlayArrow), WALLET("Кошелёк",Icons.Default.AccountBox), PROFILE("Профиль",Icons.Default.Person)
@@ -74,16 +77,26 @@ private enum class Tab(val label: String,val icon: ImageVector) {
     }
     val showingDirectory = !demoStations && (tab == Tab.HOME || tab == Tab.STATIONS)
     var publicStatus by remember { mutableStateOf(emptyMap<String,List<PublicPort>>()) }
+    val publicRefreshRequests = remember { Channel<Unit>(Channel.CONFLATED) }
+    var publicRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(lifecycle, showingDirectory) {
         if (!showingDirectory) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             try {
                 while (true) {
-                    publicStatus = withContext(Dispatchers.IO) { fetchPublicStationStatus() }
-                    delay(PUBLIC_STATUS_REFRESH_MS)
+                    publicRefreshRequests.tryReceive()
+                    publicRefreshing = true
+                    val fresh = withContext(Dispatchers.IO) { fetchPublicStationStatus() }
+                    publicStatus = fresh ?: retainFreshPublicStationStatus(publicStatus, Instant.now())
+                    publicRefreshing = false
+                    delay(PUBLIC_STATUS_RETRY_DELAY_MS)
+                    withTimeoutOrNull(PUBLIC_STATUS_REFRESH_MS - PUBLIC_STATUS_RETRY_DELAY_MS) {
+                        publicRefreshRequests.receive()
+                    }
                 }
             } finally {
                 publicStatus = emptyMap()
+                publicRefreshing = false
             }
         }
     }
@@ -175,7 +188,9 @@ private enum class Tab(val label: String,val icon: ImageVector) {
                     MapHome(publicMapSites,query,location,locationFocus,locating,locationMessage,0,null,
                         onQuery={query=it},onCity={},onPower={},onStatus={},onLocate={askLocation()},
                         onDetail={publicDetailId=it.id},onConnector={_,_->},
-                        publicSites=publicById,onPublicFilters={publicFilters=true})
+                        publicSites=publicById,onPublicFilters={publicFilters=true},
+                        publicRefreshing=publicRefreshing,
+                        onPublicRefresh={publicRefreshRequests.trySend(Unit)}, onPublicMessage=::message)
                 } else if(tab==Tab.STATIONS && !demoStations) {
                     PublicStationsList(publicVisible,query,location,{query=it},{publicFilters=true}) {publicDetailId=it.id}
                 } else if(tab==Tab.HOME) {

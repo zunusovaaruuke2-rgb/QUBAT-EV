@@ -34,11 +34,12 @@ internal fun renderConnectorMarker(states:List<MarkerAvailability>,selectionProg
     paint.strokeWidth=.8f;paint.color=0x36FFFFFF
     val highlight=RectF(11.5f,6.5f,100.5f,95.5f)
     segments.forEach{segment->canvas.drawArc(highlight,segment.start,segment.sweep,false,paint)}
-    paint.style=Paint.Style.FILL;paint.color=0xFF173B37.toInt()
-    canvas.drawCircle(56f,51f,31f,paint)
+    paint.style=Paint.Style.FILL
+    paint.color=if(label==null) 0xFF173B37.toInt() else 0xFFFFF4E2.toInt()
+    canvas.drawCircle(56f,51f,if(label!=null && states.isEmpty()) 42f else 31f,paint)
     val numberAlpha=if(label!=null) 255 else ((1f-progress*2f).coerceIn(0f,1f)*255).toInt()
     if(numberAlpha>0) {
-        paint.color=Color.WHITE;paint.alpha=numberAlpha
+        paint.color=if(label==null) Color.WHITE else 0xFF16363A.toInt();paint.alpha=numberAlpha
         paint.typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
         paint.textAlign=Paint.Align.CENTER
         val number=label ?: states.size.toString()

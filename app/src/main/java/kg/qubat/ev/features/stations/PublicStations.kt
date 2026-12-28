@@ -1,6 +1,9 @@
 package kg.qubat.ev
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -8,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -15,6 +19,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 internal fun PublicStationsList(
@@ -102,6 +108,82 @@ internal fun PublicStationEquipment(site: PublicChargingSite, showPorts: Boolean
     }
 }
 
+@Composable
+internal fun PublicStationMapEquipment(
+    site: PublicChargingSite,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+) {
+    val livePorts = site.equipment.flatMap { it.ports }
+    val updatedAt = livePorts.maxOfOrNull { it.updatedAt }
+    if (site.equipment.isNotEmpty()) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 184.dp)
+                .testTag("public-equipment-${site.id}").verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            for (charger in site.equipment) {
+                Column(
+                    Modifier.fillMaxWidth().background(Forest, RoundedCornerShape(13.dp)).padding(9.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    val power = charger.powerKw?.let { " · $it кВт" }.orEmpty()
+                    AppText("Аппарат №${charger.number}$power", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    if (charger.ports.isEmpty()) {
+                        charger.connectorCount?.let { AppText("Разъёмов $it", color = Muted, fontSize = 12.sp) }
+                    } else {
+                        for (row in charger.ports.chunked(2)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for (port in row) {
+                                    Column(
+                                        Modifier.weight(1f).background(SurfaceGreen, RoundedCornerShape(9.dp))
+                                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                                    ) {
+                                        AppText("Разъём ${port.number}", color = Muted, fontSize = 11.sp)
+                                        port.percent?.let { AppText("$it%", color = Lime, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
+                                        val note = if (port.percent == null && port.canReportCharge) {
+                                            "${port.label} · % нет"
+                                        } else {
+                                            port.label
+                                        }
+                                        AppText(note, color = Muted, fontSize = 12.sp)
+                                    }
+                                }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        val status = when {
+            refreshing -> "Обновляем статусы…"
+            updatedAt != null -> {
+                val time = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault()).format(updatedAt)
+                "Данные оператора на $time"
+            }
+            else -> "Онлайн-статус пока недоступен"
+        }
+        AppText(status, Modifier.weight(1f), color = Muted, fontSize = 12.sp)
+        if (site.equipment.any { it.liveId != null }) {
+            PressIconButton(onClick = onRefresh, enabled = !refreshing, modifier = Modifier.size(42.dp)) {
+                AppIcon(Icons.Default.Refresh, "Обновить разъёмы", tint = Lime)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PublicOperatorButton(site: PublicChargingSite, onError: (String) -> Unit) {
+    if (site.network.appId == null) return
+    val context = LocalContext.current
+    DepthButton(onClick = { openPublicOperator(context, site.network, onError) }, modifier = Modifier.fillMaxWidth()) {
+        AppText("Перейти в ${site.operatorLabel}")
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PublicNetworkFilters(
@@ -151,11 +233,7 @@ internal fun PublicStationDetails(site: PublicChargingSite, onDismiss: () -> Uni
                     }
                     PressTextButton(onClick = { openPublicUrl(context, site.source, message) }) { AppText("Источник станции") }
                 }
-                if (site.network.appId != null) {
-                    DepthButton(onClick = { openPublicOperator(context, site.network, message) }, modifier = Modifier.fillMaxWidth()) {
-                        AppText("Открыть приложение оператора")
-                    }
-                }
+                PublicOperatorButton(site, message)
                 DepthOutlinedButton(onClick = {
                     val point = site.point
                     val link = "https://2gis.kg/directions/tab/car/points/%7C${point.lon},${point.lat}"
