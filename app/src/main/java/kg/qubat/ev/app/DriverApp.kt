@@ -78,6 +78,7 @@ private enum class Tab(val label: String,val icon: ImageVector) {
     val showingDirectory = !demoStations && (tab == Tab.HOME || tab == Tab.STATIONS)
     var publicStatus by remember { mutableStateOf(emptyMap<String,List<PublicPort>>()) }
     val publicRefreshRequests = remember { Channel<Unit>(Channel.CONFLATED) }
+    var lastReport by remember { mutableStateOf(StatusResponse()) }
     var publicRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(lifecycle, showingDirectory) {
         if (!showingDirectory) return@LaunchedEffect
@@ -88,7 +89,8 @@ private enum class Tab(val label: String,val icon: ImageVector) {
                     publicRefreshing = true
                     val startedAt = android.os.SystemClock.elapsedRealtime()
                     val fresh = withContext(Dispatchers.IO) { fetchPublicStationStatus() }
-                    publicStatus = fresh ?: retainFreshPublicStationStatus(publicStatus, Instant.now())
+                    lastReport = fresh.copy(ports = null)
+                    publicStatus = fresh.ports ?: retainFreshPublicStationStatus(publicStatus, Instant.now())
                     publicRefreshing = false
                     delay(PUBLIC_STATUS_RETRY_DELAY_MS)
                     val elapsed = android.os.SystemClock.elapsedRealtime() - startedAt
@@ -191,7 +193,7 @@ private enum class Tab(val label: String,val icon: ImageVector) {
                         onQuery={query=it},onCity={},onPower={},onStatus={},onLocate={askLocation()},
                         onDetail={publicDetailId=it.id},onConnector={_,_->},
                         publicSites=publicById,onPublicFilters={publicFilters=true},
-                        publicRefreshing=publicRefreshing,
+                        publicRefreshing=publicRefreshing, statusReport=lastReport,
                         onPublicRefresh={publicRefreshRequests.trySend(Unit)}, onPublicMessage=::message)
                 } else if(tab==Tab.STATIONS && !demoStations) {
                     PublicStationsList(publicVisible,query,location,{query=it},{publicFilters=true}) {publicDetailId=it.id}
