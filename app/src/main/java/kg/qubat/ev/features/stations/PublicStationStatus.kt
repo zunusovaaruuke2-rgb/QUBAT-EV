@@ -109,9 +109,13 @@ internal fun parsePublicStationStatus(json: JSONObject, now: Instant): Map<Strin
             val operator = id.substringBefore(':').lowercase(Locale.ROOT)
             val updatedAt = freshOperators[operator] ?: continue
             if (device.optBoolean("restricted")) continue
+            val sparkUnavailable = operator == "spark" &&
+                (!device.optBoolean("active", true) || device.optBoolean("blocked"))
             val ports = device.optJSONArray("connectors").objects().mapIndexed { index, connector ->
                 val primary = connector.optString("status").uppercase(Locale.ROOT)
-                val state = if (operator == "evion" && primary in setOf("", "UNKNOWN") &&
+                val state = if (sparkUnavailable || (operator == "spark" && primary == "AVAILABLE" &&
+                    !connector.optBoolean("available", true))) "UNAVAILABLE"
+                else if (operator == "evion" && primary in setOf("", "UNKNOWN") &&
                     !connector.optBoolean("available") &&
                     connector.optString("ocppStatus").equals("Unavailable", ignoreCase = true)
                 ) "UNAVAILABLE" else primary
