@@ -66,6 +66,26 @@ class PublicStationDirectoryTest {
         })
     }
 
+    @Test fun allNetworksRespectBlockedDevicesAndPortAvailability() {
+        val now = Instant.parse("2026-12-30T15:45:12Z")
+        for (network in listOf("spark","weway","charge24","evion","tazatok","redpay")) {
+            val data = JSONObject("""{"meta":{"$network":{"source":"snapshot","updatedAt":"$now"}},
+              "stations":[{"id":"$network:1","blocked":true,"connectors":[{"status":"CHARGING","percentage":76}]},
+              {"id":"$network:2","active":false,"connectors":[{"status":"AVAILABLE"}]},
+              {"id":"$network:3","connectors":[{"status":"AVAILABLE","available":false},
+              {"status":"AVAILABLE","available":true},{"status":"CHARGING","percentage":42}]},
+              {"id":"$network:4","restricted":true,"connectors":[{"status":"AVAILABLE"}]}]}""")
+            val m = parsePublicStationStatus(data, now)
+            assertEquals(3, m.size)
+            assertTrue(m.getValue("$network:1").single().percent == null)
+            assertEquals("UNAVAILABLE", m.getValue("$network:1").single().state)
+            assertEquals("UNAVAILABLE", m.getValue("$network:2").single().state)
+            assertEquals(listOf("UNAVAILABLE","AVAILABLE","CHARGING"), m.getValue("$network:3").map { it.state })
+            assertEquals(42, m.getValue("$network:3").last().percent)
+            assertTrue(parsePublicStationStatus(data, now.plusSeconds(301)).isEmpty())
+        }
+    }
+
     @Test fun sparkOfflineOverridesStalePortStates() {
         val data = JSONObject("""{
           "meta":{"spark":{"source":"live","updatedAt":"2026-12-30T15:45:12Z"}},
