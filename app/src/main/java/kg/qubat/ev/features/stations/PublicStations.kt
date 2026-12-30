@@ -114,6 +114,7 @@ internal fun PublicStationMapEquipment(
     site: PublicChargingSite,
     refreshing: Boolean,
     onRefresh: () -> Unit,
+    report: StatusResponse = StatusResponse(),
 ) {
     val reportedPorts = site.equipment.flatMap { it.ports }
         .filter { markerAvailability(it.state) != MarkerAvailability.UNKNOWN }
@@ -167,9 +168,11 @@ internal fun PublicStationMapEquipment(
                 if (reportedPorts.any { it.snapshot }) "Снимок на $time · проверка раз в минуту"
                 else "Данные на $time · проверка раз в минуту"
             }
+            report.error != null -> report.error
+            site.network == PublicNetwork.CHARGE24 && report.chargeNote != null -> report.chargeNote
             else -> "Нет свежих данных от ${site.operatorLabel}"
         }
-        AppText(status, Modifier.weight(1f), color = Muted, fontSize = 12.sp)
+        AppText("v${BuildConfig.VERSION_NAME} · $status", Modifier.weight(1f), color = Muted, fontSize = 12.sp)
         if (site.equipment.any { it.liveId != null }) {
             PressIconButton(onClick = onRefresh, enabled = !refreshing, modifier = Modifier.size(42.dp)) {
                 AppIcon(Icons.Default.Refresh, "Обновить разъёмы", tint = Lime)
