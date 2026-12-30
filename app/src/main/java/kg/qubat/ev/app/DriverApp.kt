@@ -86,11 +86,13 @@ private enum class Tab(val label: String,val icon: ImageVector) {
                 while (true) {
                     publicRefreshRequests.tryReceive()
                     publicRefreshing = true
+                    val startedAt = android.os.SystemClock.elapsedRealtime()
                     val fresh = withContext(Dispatchers.IO) { fetchPublicStationStatus() }
                     publicStatus = fresh ?: retainFreshPublicStationStatus(publicStatus, Instant.now())
                     publicRefreshing = false
                     delay(PUBLIC_STATUS_RETRY_DELAY_MS)
-                    withTimeoutOrNull(PUBLIC_STATUS_REFRESH_MS - PUBLIC_STATUS_RETRY_DELAY_MS) {
+                    val elapsed = android.os.SystemClock.elapsedRealtime() - startedAt
+                    withTimeoutOrNull(PUBLIC_STATUS_REFRESH_MS - elapsed) {
                         publicRefreshRequests.receive()
                     }
                 }
