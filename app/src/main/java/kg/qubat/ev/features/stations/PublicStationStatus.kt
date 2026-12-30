@@ -32,21 +32,46 @@ internal const val PUBLIC_STATUS_RETRY_DELAY_MS = 3_000L
 private const val PUBLIC_STATUS_URL = "https://tesla.bosh.kg/api/stations?view=map"
 private val PUBLIC_STATUS_MAX_AGE = Duration.ofMinutes(5)
 
-internal fun fetchPublicStationStatus(): Map<String, List<PublicPort>>? {
+internal data class StatusResponse(
+    val ports: Map<String, List<PublicPort>>? = null,
+    val error: String? = null,
+    val chargeNote: String? = null,
+)
+
+internal fun fetchPublicStationStatus(): StatusResponse {
     val connection = (URL(PUBLIC_STATUS_URL).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 7_000
-        readTimeout = 7_000
+        connectTimeout = 15_000
+        readTimeout = 15_000
         instanceFollowRedirects = false
         useCaches = false
+        setRequestProperty("Cache-Control", "no-cache")
     }
     return try {
-        if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+        val code = connection.responseCode
+        if (code != HttpURLConnection.HTTP_OK) return StatusResponse(error = "Ошибка сервера HTTP $code")
         val json = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-        parsePublicStationStatus(json, Instant.now())
+        val meta = json.optJSONObject("meta") ?: return StatusResponse(error = "Ответ без данных сетей")
+        val now = Instant.now()
+        val ports = parsePublicStationStatus(json, now)
+        val info = meta.optJSONObject("charge24")
+        val stamp = runCatching { Instant.parse(info?.optString("updatedAt").orEmpty()) }.getOrNull()
+        val note = when {
+            info == null -> "В ответе нет Charge24"
+            !info.isNull("error") -> "Ошибка источника Charge24"
+            stamp == null -> "Нет времени обновления Charge24"
+            stamp.isAfter(now.plusSeconds(30)) -> "Время источника впереди. Проверьте часы телефона"
+            !isFreshPublicStatus(stamp, now) -> "Данные Charge24 старше 5 минут"
+            else -> "Нет статуса этой точки · получено аппаратов CH: " + ports.keys.count { it.startsWith("charge24:") }
+        }
+        StatusResponse(ports, chargeNote = note)
+    } catch (_: java.net.SocketTimeoutException) {
+        StatusResponse(error = "Истекло время ожидания сервера")
+    } catch (_: javax.net.ssl.SSLException) {
+        StatusResponse(error = "Ошибка защищённого соединения")
     } catch (_: IOException) {
-        null
+        StatusResponse(error = "Нет связи с сервером")
     } catch (_: JSONException) {
-        null
+        StatusResponse(error = "Ошибка формата данных")
     } finally {
         connection.disconnect()
     }
