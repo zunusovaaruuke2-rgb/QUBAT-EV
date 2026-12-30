@@ -90,7 +90,7 @@ internal fun parsePublicStationStatus(json: JSONObject, now: Instant): Map<Strin
             val info = meta.optJSONObject(operator)
             if (info == null || !info.isNull("error")) continue
             if (info.optString("source") != "live") {
-                if (operator !in setOf("charge24", "spark", "evion") || info.optString("source") != "snapshot") continue
+                if (operator !in setOf("charge24", "spark", "evion", "weway", "tazatok", "redpay") || info.optString("source") != "snapshot") continue
                 snapshots.add(operator)
             }
             val updatedAt = try {
@@ -109,11 +109,11 @@ internal fun parsePublicStationStatus(json: JSONObject, now: Instant): Map<Strin
             val operator = id.substringBefore(':').lowercase(Locale.ROOT)
             val updatedAt = freshOperators[operator] ?: continue
             if (device.optBoolean("restricted")) continue
-            val sparkUnavailable = operator == "spark" &&
+            val deviceUnavailable =
                 (!device.optBoolean("active", true) || device.optBoolean("blocked"))
             val ports = device.optJSONArray("connectors").objects().mapIndexed { index, connector ->
                 val primary = connector.optString("status").uppercase(Locale.ROOT)
-                val state = if (sparkUnavailable || (operator == "spark" && primary == "AVAILABLE" &&
+                val state = if (deviceUnavailable || (primary == "AVAILABLE" &&
                     !connector.optBoolean("available", true))) "UNAVAILABLE"
                 else if (operator == "evion" && primary in setOf("", "UNKNOWN") &&
                     !connector.optBoolean("available") &&
