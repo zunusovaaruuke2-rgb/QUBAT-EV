@@ -66,6 +66,22 @@ class PublicStationDirectoryTest {
         })
     }
 
+    @Test fun sparkOfflineOverridesStalePortStates() {
+        val data = JSONObject("""{
+          "meta":{"spark":{"source":"live","updatedAt":"2026-12-30T15:45:12Z"}},
+          "stations":[{"id":"spark:10958","active":false,"connectors":[
+            {"status":"AVAILABLE","available":false},{"status":"OCCUPIED","percentage":61}]},
+            {"id":"spark:b","blocked":true,"connectors":[{"status":"AVAILABLE"}]},
+            {"id":"spark:c","active":true,"connectors":[{"status":"AVAILABLE","available":false},
+            {"status":"AVAILABLE","available":true},{"status":"OCCUPIED","available":false}]}]
+        }""")
+        val result = parsePublicStationStatus(data, Instant.parse("2026-12-30T15:45:15Z"))
+        assertEquals(2, result.getValue("spark:10958").size)
+        assertTrue(result.getValue("spark:10958").all { it.state == "UNAVAILABLE" && it.percent == null })
+        assertEquals("UNAVAILABLE", result.getValue("spark:b").single().state)
+        assertEquals(listOf("UNAVAILABLE","AVAILABLE","OCCUPIED"), result.getValue("spark:c").map { it.state })
+    }
+
     @Test fun sparkAndEvionSnapshotsKeepOnlyReportedCharge() {
         val data = JSONObject("""{
           "meta":{"spark":{"source":"snapshot","updatedAt":"2026-12-30T15:25:00Z"},
