@@ -10,8 +10,8 @@ android {
         manifestPlaceholders["chargeScheme"] = if (standaloneMap) "qubatev-map" else "qubatev"
         minSdk = 26
         targetSdk = 35
-        versionCode = 41
-        versionName = "1.17.5"
+        versionCode = 42
+        versionName = "1.17.6"
         manifestPlaceholders["mapsApiKey"] = mapsKey.get()
         buildConfigField("boolean", "MAPS_CONFIGURED", mapsKey.get().isNotBlank().toString())
         testInstrumentationRunner = "kg.qubat.ev.QubatAndroidTestRunner"
