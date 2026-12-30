@@ -78,6 +78,7 @@ internal fun PublicStationSummary(site: PublicChargingSite, location: GeoPoint? 
     val ports = site.equipment.flatMap { it.ports }
     val reported = ports.count { markerAvailability(it.state) != MarkerAvailability.UNKNOWN }
     if (reported > 0) {
+        if (ports.any { it.snapshot }) AppText("По снимку Charge24", color = Muted, fontSize = 12.sp)
         val free = ports.count { it.state == "AVAILABLE" }
         AppText("Свободно ${free} · Статус известен для ${reported}", color = Lime, fontSize = 12.sp)
     }
@@ -163,7 +164,8 @@ internal fun PublicStationMapEquipment(
             refreshing -> "Обновляем статусы…"
             updatedAt != null -> {
                 val time = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault()).format(updatedAt)
-                "Данные оператора на $time"
+                if (reportedPorts.any { it.snapshot }) "Снимок на $time · проверка раз в минуту"
+                else "Данные на $time · проверка раз в минуту"
             }
             else -> "Нет свежих данных от ${site.operatorLabel}"
         }
