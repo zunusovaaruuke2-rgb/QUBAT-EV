@@ -12,7 +12,7 @@ import java.time.format.DateTimeParseException
 import java.util.Locale
 import kotlin.math.roundToInt
 
-internal data class PublicPort(val number: Int, val state: String, val percent: Int?, val updatedAt: Instant) {
+internal data class PublicPort(val number: Int, val state: String, val percent: Int?, val updatedAt: Instant, val snapshot: Boolean = false) {
     val canReportCharge: Boolean get() = state in chargeStates
     val label: String get() = when (state) {
         "AVAILABLE" -> "Свободен"
@@ -27,7 +27,7 @@ internal data class PublicPort(val number: Int, val state: String, val percent: 
 }
 
 private val chargeStates = setOf("CHARGING", "OCCUPIED", "FINISHING")
-internal const val PUBLIC_STATUS_REFRESH_MS = 30_000L
+internal const val PUBLIC_STATUS_REFRESH_MS = 60_000L
 internal const val PUBLIC_STATUS_RETRY_DELAY_MS = 3_000L
 private const val PUBLIC_STATUS_URL = "https://tesla.bosh.kg/api/stations?view=map"
 private val PUBLIC_STATUS_MAX_AGE = Duration.ofMinutes(5)
@@ -59,10 +59,15 @@ private fun JSONArray?.objects(): List<JSONObject> {
 
 internal fun parsePublicStationStatus(json: JSONObject, now: Instant): Map<String, List<PublicPort>> {
     val meta = json.optJSONObject("meta") ?: return emptyMap()
+    val snapshots = mutableSetOf<String>()
     val freshOperators = buildMap {
         for (operator in meta.keys()) {
             val info = meta.optJSONObject(operator)
-            if (info?.optString("source") != "live") continue
+            if (info == null || !info.isNull("error")) continue
+            if (info.optString("source") != "live") {
+                if (operator != "charge24" || info.optString("source") != "snapshot") continue
+                snapshots.add(operator)
+            }
             val updatedAt = try {
                 Instant.parse(info.optString("updatedAt"))
             } catch (_: DateTimeParseException) {
@@ -84,7 +89,7 @@ internal fun parsePublicStationStatus(json: JSONObject, now: Instant): Map<Strin
                 val percent = connector.optDouble("percentage")
                     .takeIf { it in 0.0..100.0 && state in chargeStates }
                     ?.roundToInt()
-                PublicPort(connector.optInt("connectorId", index + 1), state, percent, updatedAt)
+                PublicPort(connector.optInt("connectorId", index + 1), state, percent, updatedAt, operator in snapshots)
             }.sortedBy { it.number }
             if (ports.isNotEmpty()) put(id, ports)
         }
