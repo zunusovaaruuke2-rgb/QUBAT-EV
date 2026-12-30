@@ -66,6 +66,24 @@ class PublicStationDirectoryTest {
         })
     }
 
+    @Test fun sparkAndEvionSnapshotsKeepOnlyReportedCharge() {
+        val data = JSONObject("""{
+          "meta":{"spark":{"source":"snapshot","updatedAt":"2026-12-30T15:25:00Z"},
+                  "evion":{"source":"snapshot","updatedAt":"2026-12-30T15:25:00Z"}},
+          "stations":[{"id":"spark:a","connectors":[{"status":"OCCUPIED","percentage":null}]},
+                      {"id":"evion:b","connectors":[{"status":"UNKNOWN","ocppStatus":"Unavailable"},
+                      {"status":"CHARGING","percentage":72},{"status":"UNKNOWN"}]}]
+        }""")
+        val now = Instant.parse("2026-12-30T15:25:30Z")
+        val status = parsePublicStationStatus(data, now)
+        val spark = status.getValue("spark:a").single()
+        assertTrue(spark.snapshot && spark.state == "OCCUPIED" && spark.percent == null)
+        val evion = status.getValue("evion:b")
+        assertEquals(listOf("UNAVAILABLE", "CHARGING", "UNKNOWN"), evion.map { it.state })
+        assertEquals(72, evion[1].percent)
+        assertTrue(parsePublicStationStatus(data, now.plusSeconds(300)).isEmpty())
+    }
+
     @Test fun statusAcceptsFreshPortsAndUsesNeutralMarkersForStaleData() {
         val snapshot = JSONObject("""{
             "meta": {
