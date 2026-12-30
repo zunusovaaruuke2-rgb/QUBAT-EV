@@ -79,12 +79,16 @@ class PublicStationDirectoryTest {
             ]}]}],
             "stations": [
                 {"id":"weway:old", "connectors":[{"status":"AVAILABLE"}]},
-                {"id":"charge24:catalog-only", "connectors":[{"status":"CHARGING","percentage":76}]}
+                {"id":"charge24:827", "connectors":[{"status":"CHARGING","percentage":76}]}
             ]
         }""")
         val now = Instant.parse("2026-12-27T09:02:00Z")
         val status = parsePublicStationStatus(snapshot, now)
-        assertEquals(setOf("spark:known"), status.keys)
+        assertEquals(setOf("spark:known", "charge24:827"), status.keys)
+        assertEquals(true, status.getValue("charge24:827").single().snapshot)
+        assertEquals(76, status.getValue("charge24:827").single().percent)
+        assertEquals(true, parsePublicStationStatus(snapshot, now.plusSeconds(241)).isEmpty())
+        assertEquals(60_000L, PUBLIC_STATUS_REFRESH_MS)
         assertEquals(listOf(null, 64), status.getValue("spark:known").map { it.percent })
         val port = snapshot.getJSONArray("sites").getJSONObject(0).getJSONArray("devices")
             .getJSONObject(0).getJSONArray("connectors").getJSONObject(1)
