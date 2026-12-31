@@ -86,6 +86,43 @@ class PublicStationDirectoryTest {
         }
     }
 
+    @Test fun sparkCardJoinsByDeviceEvseAndConnectorWithoutChangingAvailability() {
+        val now = Instant.parse("2026-12-31T15:11:05Z")
+        val map = JSONObject("""{"meta":{"spark":{"source":"live","updatedAt":"$now"}},
+            "sites":[{"devices":[
+              {"id":"spark:one","sourceId":"one","connectors":[
+                {"evseId":1,"connectorId":2,"status":"OCCUPIED","percentage":null},
+                {"evseId":1,"connectorId":1,"status":"OCCUPIED"}]},
+              {"id":"spark:two","sourceId":"two","connectors":[
+                {"evseId":2,"connectorId":1,"status":"OCCUPIED"},
+                {"evseId":1,"connectorId":2,"status":"AVAILABLE"}]},
+              {"id":"spark:three","sourceId":"three","connectors":[
+                {"evseId":1,"connectorId":1,"status":"OCCUPIED","chargingFinished":true},
+                {"evseId":1,"connectorId":2,"status":"OCCUPIED","pending":true}]}
+            ]}]}""")
+        val site = PublicChargingSite("test","Кок-Жар",PublicNetwork.SPARK,null,null,
+            GeoPoint(42.0,74.0),emptyList(),"https://tesla.bosh.kg/",
+            listOf("one","two","three").map { PublicCharger(it,80,2,"spark:$it") })
+            .withLivePorts(parsePublicStationStatus(map, now))
+        assertEquals(listOf("one","two"), site.sparkRequests(now))
+        val details = mapOf(
+            "one" to parseSparkPercentages(JSONObject("""{"connectors":{
+                "1:1":{"percentage":89},"1:2":{"percentage":90}}}""")),
+            "two" to mapOf("1:1" to 99, "2:1" to 57, "1:2" to 80),
+            "three" to mapOf("1:1" to 11, "1:2" to 12),
+        )
+        val card = site.withSparkPercentages(details, now)
+        assertEquals(listOf(89,90,57,null,null,null), card.equipment.flatMap { it.ports }.map { it.percent })
+        assertEquals(markerStates(site.mapStation()), markerStates(card.mapStation()))
+        assertTrue(site.sparkRequests(now.plusSeconds(301)).isEmpty())
+        assertTrue(site.withSparkPercentages(details,now.plusSeconds(301)).equipment
+            .flatMap { it.ports }.all { it.percent == null })
+        assertEquals(mapOf("1:1" to 0, "1:2" to 100), parseSparkPercentages(JSONObject("""
+            {"connectors":{"1:1":{"percentage":0},"1:2":{"percentage":"100"},"2:1":{"percentage":null},
+                "2:2":{"percentage":103},"3:1":{"percentage":-1},"3:2":{"percentage":""}}}
+        """)))
+    }
+
     @Test fun sparkOfflineOverridesStalePortStates() {
         val data = JSONObject("""{
           "meta":{"spark":{"source":"live","updatedAt":"2026-12-30T15:45:12Z"}},

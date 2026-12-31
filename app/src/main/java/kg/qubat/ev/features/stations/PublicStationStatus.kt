@@ -6,13 +6,24 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import java.util.Locale
 import kotlin.math.roundToInt
 
-internal data class PublicPort(val number: Int, val state: String, val percent: Int?, val updatedAt: Instant, val snapshot: Boolean = false) {
+internal data class SparkPortKey(val device: String, val connector: String)
+
+internal data class PublicPort(
+    val number: Int,
+    val state: String,
+    val percent: Int?,
+    val updatedAt: Instant,
+    val snapshot: Boolean = false,
+    val sparkKey: SparkPortKey? = null,
+    val loadingPercent: Boolean = false,
+) {
     val canReportCharge: Boolean get() = state in chargeStates
     val label: String get() = when (state) {
         "AVAILABLE" -> "Свободен"
@@ -29,7 +40,7 @@ internal data class PublicPort(val number: Int, val state: String, val percent: 
 private val chargeStates = setOf("CHARGING", "OCCUPIED", "FINISHING")
 internal const val PUBLIC_STATUS_REFRESH_MS = 60_000L
 internal const val PUBLIC_STATUS_RETRY_DELAY_MS = 3_000L
-private const val PUBLIC_STATUS_URL = "https://tesla.bosh.kg/api/stations?view=map"
+private const val PUBLIC_STATIONS_URL = "https://tesla.bosh.kg/api/stations"
 private val PUBLIC_STATUS_MAX_AGE = Duration.ofMinutes(5)
 
 internal data class StatusResponse(
@@ -38,14 +49,17 @@ internal data class StatusResponse(
     val chargeNote: String? = null,
 )
 
-internal fun fetchPublicStationStatus(): StatusResponse {
-    val connection = (URL(PUBLIC_STATUS_URL).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 15_000
-        readTimeout = 15_000
+private fun stationConnection(query: String, timeoutMs: Int) =
+    (URL("$PUBLIC_STATIONS_URL?$query").openConnection() as HttpURLConnection).apply {
+        connectTimeout = timeoutMs
+        readTimeout = timeoutMs
         instanceFollowRedirects = false
         useCaches = false
         setRequestProperty("Cache-Control", "no-cache")
     }
+
+internal fun fetchPublicStationStatus(): StatusResponse {
+    val connection = stationConnection("view=map", 15_000)
     return try {
         val code = connection.responseCode
         if (code != HttpURLConnection.HTTP_OK) return StatusResponse(error = "Ошибка сервера HTTP $code")
@@ -119,10 +133,14 @@ internal fun parsePublicStationStatus(json: JSONObject, now: Instant): Map<Strin
                     !connector.optBoolean("available") &&
                     connector.optString("ocppStatus").equals("Unavailable", ignoreCase = true)
                 ) "UNAVAILABLE" else primary
-                val percent = connector.optDouble("percentage")
-                    .takeIf { it in 0.0..100.0 && state in chargeStates }
-                    ?.roundToInt()
-                PublicPort(connector.optInt("connectorId", index + 1), state, percent, updatedAt, operator in snapshots)
+                val endedOrPending = operator == "spark" &&
+                    (connector.optBoolean("chargingFinished") || connector.optBoolean("pending"))
+                val percent = connector.validPercent().takeIf { state in chargeStates && !endedOrPending }
+                val sparkKey = if (operator == "spark" && state == "OCCUPIED" &&
+                    !endedOrPending && percent == null
+                ) sparkPortKey(device, connector) else null
+                PublicPort(connector.optInt("connectorId", index + 1), state, percent, updatedAt,
+                    operator in snapshots, sparkKey)
             }.sortedBy { it.number }
             if (ports.isNotEmpty()) put(id, ports)
         }
@@ -143,5 +161,64 @@ internal fun PublicChargingSite.withLivePorts(status: Map<String, List<PublicPor
         val ports = status[charger.liveId] ?: return@map charger
         // Keep the full equipment count consistent across the marker and the details.
         charger.copy(connectorCount = maxOf(charger.connectorCount ?: 0, ports.size), ports = ports)
+    })
+}
+
+// A Spark map row identifies a socket, but its percentage comes from the device card.
+private fun sparkPortKey(device: JSONObject, port: JSONObject): SparkPortKey? {
+    val source = device.optString("sourceId").takeIf { it.isNotBlank() && it != "null" } ?: return null
+    val evse = port.optString("evseId").toIntOrNull() ?: return null
+    val connector = port.optString("connectorId").toIntOrNull() ?: return null
+    return SparkPortKey(source, "$evse:$connector")
+}
+
+private fun JSONObject.validPercent(): Int? = optDouble("percentage")
+    .takeIf { it in 0.0..100.0 }?.roundToInt()
+
+internal fun parseSparkPercentages(json: JSONObject): Map<String, Int> {
+    val connectors = json.optJSONObject("connectors") ?: return emptyMap()
+    return buildMap {
+        for (key in connectors.keys()) {
+            val percent = connectors.optJSONObject(key)?.validPercent() ?: continue
+            put(key, percent)
+        }
+    }
+}
+
+internal fun fetchSparkPercentages(sourceId: String): Map<String, Int> {
+    val connection = stationConnection("sparkCard=" + URLEncoder.encode(sourceId, "UTF-8"), 5_000)
+    return try {
+        if (connection.responseCode != HttpURLConnection.HTTP_OK) return emptyMap()
+        connection.inputStream.bufferedReader().use { parseSparkPercentages(JSONObject(it.readText())) }
+    } catch (_: IOException) {
+        emptyMap()
+    } catch (_: JSONException) {
+        emptyMap()
+    } finally {
+        connection.disconnect()
+    }
+}
+
+internal fun PublicChargingSite.sparkRequests(now: Instant): List<String> {
+    if (network != PublicNetwork.SPARK) return emptyList()
+    return equipment.flatMap { it.ports }.mapNotNull { port ->
+        port.sparkKey?.device?.takeIf { isFreshPublicStatus(port.updatedAt, now) }
+    }.distinct()
+}
+
+internal fun PublicChargingSite.withSparkPercentages(
+    details: Map<String, Map<String, Int>>,
+    now: Instant,
+): PublicChargingSite {
+    if (network != PublicNetwork.SPARK) return this
+    return copy(equipment = equipment.map { charger ->
+        charger.copy(ports = charger.ports.map { port ->
+            val key = port.sparkKey
+            if (key == null || port.state != "OCCUPIED" || !isFreshPublicStatus(port.updatedAt, now)) port
+            else port.copy(
+                percent = details[key.device]?.get(key.connector),
+                loadingPercent = key.device !in details,
+            )
+        })
     })
 }

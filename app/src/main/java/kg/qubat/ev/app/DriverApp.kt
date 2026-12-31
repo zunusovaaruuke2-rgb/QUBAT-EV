@@ -30,6 +30,7 @@ import com.google.maps.android.compose.*
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -67,6 +68,7 @@ private enum class Tab(val label: String,val icon: ImageVector) {
     val context=LocalContext.current
     var publicNetwork by rememberSaveable { mutableStateOf<PublicNetwork?>(null) }
     var publicFilters by rememberSaveable { mutableStateOf(false) }
+    var mapCardId by remember { mutableStateOf<String?>(null) }
     var publicDetailId by rememberSaveable { mutableStateOf<String?>(null) }
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     var publicDirectory by remember(context) { mutableStateOf(emptyList<PublicChargingSite>()) }
@@ -79,6 +81,7 @@ private enum class Tab(val label: String,val icon: ImageVector) {
     var publicStatus by remember { mutableStateOf(emptyMap<String,List<PublicPort>>()) }
     val publicRefreshRequests = remember { Channel<Unit>(Channel.CONFLATED) }
     var lastReport by remember { mutableStateOf(StatusResponse()) }
+    var refreshCycle by remember { mutableIntStateOf(0) }
     var publicRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(lifecycle, showingDirectory) {
         if (!showingDirectory) return@LaunchedEffect
@@ -91,6 +94,7 @@ private enum class Tab(val label: String,val icon: ImageVector) {
                     val fresh = withContext(Dispatchers.IO) { fetchPublicStationStatus() }
                     lastReport = fresh.copy(ports = null)
                     publicStatus = fresh.ports ?: retainFreshPublicStationStatus(publicStatus, Instant.now())
+                    refreshCycle++
                     publicRefreshing = false
                     delay(PUBLIC_STATUS_RETRY_DELAY_MS)
                     val elapsed = android.os.SystemClock.elapsedRealtime() - startedAt
@@ -107,7 +111,15 @@ private enum class Tab(val label: String,val icon: ImageVector) {
     val publicSites = remember(publicDirectory, publicStatus) {
         publicDirectory.map { it.withLivePorts(publicStatus) }
     }
-    val publicById=remember(publicSites) {publicSites.associateBy {it.id}}
+    val byId = remember(publicSites) { publicSites.associateBy { it.id } }
+    val openSite = (publicDetailId ?: mapCardId)?.let(byId::get)
+    val sparkCard = rememberSparkCard(
+        openSite?.takeIf { showingDirectory && it.network == PublicNetwork.SPARK },
+        refreshCycle, publicRefreshing || lastReport.error != null,
+    )
+    val publicById = remember(byId, sparkCard) {
+        if (sparkCard == null) byId else byId + (sparkCard.id to sparkCard)
+    }
     val publicVisible=remember(publicSites,publicNetwork,query,location) {
         val filteredSites=publicSites.filter {(publicNetwork==null || it.network==publicNetwork) && it.matches(query)}
         location?.let {point->filteredSites.sortedBy {distanceKm(point,it.point)}} ?: filteredSites
@@ -193,6 +205,7 @@ private enum class Tab(val label: String,val icon: ImageVector) {
                         onQuery={query=it},onCity={},onPower={},onStatus={},onLocate={askLocation()},
                         onDetail={publicDetailId=it.id},onConnector={_,_->},
                         publicSites=publicById,onPublicFilters={publicFilters=true},
+                        onPublicCardChanged={mapCardId=it},
                         publicRefreshing=publicRefreshing, statusReport=lastReport,
                         onPublicRefresh={publicRefreshRequests.trySend(Unit)}, onPublicMessage=::message)
                 } else if(tab==Tab.STATIONS && !demoStations) {
@@ -295,4 +308,29 @@ private enum class Tab(val label: String,val icon: ImageVector) {
             }
         }
     }
+}
+
+// Both the map and the list can open the same site. Share one load per visible card.
+// Tying results to the site and map refresh prevents cross-site and previous-session data.
+@Composable
+private fun rememberSparkCard(
+    site: PublicChargingSite?,
+    cycle: Int,
+    paused: Boolean,
+): PublicChargingSite? {
+    if (site == null) return null
+    var details by remember(site, cycle) { mutableStateOf(emptyMap<String, Map<String, Int>>()) }
+    LaunchedEffect(site, cycle, paused) {
+        if (paused) return@LaunchedEffect
+        for (pair in site.sparkRequests(Instant.now()).chunked(2)) {
+            coroutineScope {
+                for (sourceId in pair) launch {
+                    val percentages = withContext(Dispatchers.IO) { fetchSparkPercentages(sourceId) }
+                    details = details + (sourceId to percentages)
+                }
+            }
+        }
+    }
+    if (paused && details.isEmpty()) return null
+    return remember(site, cycle, details) { site.withSparkPercentages(details, Instant.now()) }
 }

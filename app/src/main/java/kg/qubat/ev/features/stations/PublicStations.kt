@@ -100,7 +100,8 @@ internal fun PublicStationEquipment(site: PublicChargingSite, showPorts: Boolean
             }
             if (showPorts) {
                 for (port in charger.ports) {
-                    val charge = port.percent?.let { " · Заряд $it%" }.orEmpty()
+                    val charge = if (port.loadingPercent) " · Проверяем заряд…"
+                        else port.percent?.let { " · Заряд $it%" }.orEmpty()
                     AppText("Разъём №${port.number} · ${port.label}$charge",
                         Modifier.padding(start = 8.dp), color = Muted, fontSize = 12.sp)
                 }
@@ -148,6 +149,7 @@ internal fun PublicStationMapEquipment(
                                             color = tint, fontWeight = FontWeight.Bold,
                                             fontSize = if (port.percent == null) 14.sp else 20.sp)
                                         if (port.percent != null) AppText(port.label, color = Muted, fontSize = 12.sp)
+                                        else if (port.loadingPercent) AppText("Проверяем заряд…", color = Muted, fontSize = 11.sp)
                                         else if (port.canReportCharge) AppText("Нет данных о заряде", color = Muted, fontSize = 11.sp)
                                     }
                                 }
