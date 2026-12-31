@@ -78,8 +78,9 @@ internal fun PublicStationSummary(site: PublicChargingSite, location: GeoPoint? 
     val ports = site.equipment.flatMap { it.ports }
     val reported = ports.count { markerAvailability(it.state) != MarkerAvailability.UNKNOWN }
     if (reported > 0) {
+        if (ports.any { it.snapshot }) AppText("По снимку ${site.operatorLabel}", color = Muted, fontSize = 12.sp)
         val free = ports.count { it.state == "AVAILABLE" }
-        AppText("Свободно ${free} · Статус известен для ${reported}", color = Lime, fontSize = 12.sp)
+        AppText("Свободно: $free · Данные: $reported/${site.knownConnectorCount ?: ports.size}", color = Lime, fontSize = 12.sp)
     }
     location?.let { AppText(String.format(java.util.Locale.getDefault(), "%.1f км", distanceKm(it, site.point)), color = Muted, fontSize = 12.sp) }
 }
@@ -99,7 +100,8 @@ internal fun PublicStationEquipment(site: PublicChargingSite, showPorts: Boolean
             }
             if (showPorts) {
                 for (port in charger.ports) {
-                    val charge = port.percent?.let { " · Заряд $it%" }.orEmpty()
+                    val charge = if (port.loadingPercent) " · Проверяем заряд…"
+                        else port.percent?.let { " · Заряд $it%" }.orEmpty()
                     AppText("Разъём №${port.number} · ${port.label}$charge",
                         Modifier.padding(start = 8.dp), color = Muted, fontSize = 12.sp)
                 }
@@ -113,6 +115,7 @@ internal fun PublicStationMapEquipment(
     site: PublicChargingSite,
     refreshing: Boolean,
     onRefresh: () -> Unit,
+    report: StatusResponse = StatusResponse(),
 ) {
     val reportedPorts = site.equipment.flatMap { it.ports }
         .filter { markerAvailability(it.state) != MarkerAvailability.UNKNOWN }
@@ -141,13 +144,13 @@ internal fun PublicStationMapEquipment(
                                             .padding(horizontal = 7.dp, vertical = 5.dp),
                                     ) {
                                         AppText("Разъём ${port.number}", color = Muted, fontSize = 11.sp)
-                                        port.percent?.let { AppText("$it%", color = Lime, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
-                                        val note = if (port.percent == null && port.canReportCharge) {
-                                            "${port.label} · % нет"
-                                        } else {
-                                            port.label
-                                        }
-                                        AppText(note, color = Muted, fontSize = 12.sp)
+                                        val tint = androidx.compose.ui.graphics.Color(markerAvailability(port.state).argb)
+                                        AppText(port.percent?.let { "$it%" } ?: port.label,
+                                            color = tint, fontWeight = FontWeight.Bold,
+                                            fontSize = if (port.percent == null) 14.sp else 20.sp)
+                                        if (port.percent != null) AppText(port.label, color = Muted, fontSize = 12.sp)
+                                        else if (port.loadingPercent) AppText("Проверяем заряд…", color = Muted, fontSize = 11.sp)
+                                        else if (port.canReportCharge) AppText("Нет данных о заряде", color = Muted, fontSize = 11.sp)
                                     }
                                 }
                                 if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -163,11 +166,14 @@ internal fun PublicStationMapEquipment(
             refreshing -> "Обновляем статусы…"
             updatedAt != null -> {
                 val time = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault()).format(updatedAt)
-                "Данные оператора на $time"
+                if (reportedPorts.any { it.snapshot }) "Снимок на $time · проверка раз в минуту"
+                else "BOSH · $time · раз в минуту"
             }
+            report.error != null -> report.error
+            site.network == PublicNetwork.CHARGE24 && report.chargeNote != null -> report.chargeNote
             else -> "Нет свежих данных от ${site.operatorLabel}"
         }
-        AppText(status, Modifier.weight(1f), color = Muted, fontSize = 12.sp)
+        AppText("v${BuildConfig.VERSION_NAME} · $status", Modifier.weight(1f), color = Muted, fontSize = 12.sp)
         if (site.equipment.any { it.liveId != null }) {
             PressIconButton(onClick = onRefresh, enabled = !refreshing, modifier = Modifier.size(42.dp)) {
                 AppIcon(Icons.Default.Refresh, "Обновить разъёмы", tint = Lime)

@@ -66,6 +66,97 @@ class PublicStationDirectoryTest {
         })
     }
 
+    @Test fun allNetworksRespectBlockedDevicesAndPortAvailability() {
+        val now = Instant.parse("2026-12-30T15:45:12Z")
+        for (network in listOf("spark","weway","charge24","evion","tazatok","redpay")) {
+            val data = JSONObject("""{"meta":{"$network":{"source":"snapshot","updatedAt":"$now"}},
+              "stations":[{"id":"$network:1","blocked":true,"connectors":[{"status":"CHARGING","percentage":76}]},
+              {"id":"$network:2","active":false,"connectors":[{"status":"AVAILABLE"}]},
+              {"id":"$network:3","connectors":[{"status":"AVAILABLE","available":false},
+              {"status":"AVAILABLE","available":true},{"status":"CHARGING","percentage":42}]},
+              {"id":"$network:4","restricted":true,"connectors":[{"status":"AVAILABLE"}]}]}""")
+            val m = parsePublicStationStatus(data, now)
+            assertEquals(3, m.size)
+            assertTrue(m.getValue("$network:1").single().percent == null)
+            assertEquals("UNAVAILABLE", m.getValue("$network:1").single().state)
+            assertEquals("UNAVAILABLE", m.getValue("$network:2").single().state)
+            assertEquals(listOf("UNAVAILABLE","AVAILABLE","CHARGING"), m.getValue("$network:3").map { it.state })
+            assertEquals(42, m.getValue("$network:3").last().percent)
+            assertTrue(parsePublicStationStatus(data, now.plusSeconds(301)).isEmpty())
+        }
+    }
+
+    @Test fun sparkCardJoinsByDeviceEvseAndConnectorWithoutChangingAvailability() {
+        val now = Instant.parse("2026-12-31T15:11:05Z")
+        val map = JSONObject("""{"meta":{"spark":{"source":"live","updatedAt":"$now"}},
+            "sites":[{"devices":[
+              {"id":"spark:one","sourceId":"one","connectors":[
+                {"evseId":1,"connectorId":2,"status":"OCCUPIED","percentage":null},
+                {"evseId":1,"connectorId":1,"status":"OCCUPIED"}]},
+              {"id":"spark:two","sourceId":"two","connectors":[
+                {"evseId":2,"connectorId":1,"status":"OCCUPIED"},
+                {"evseId":1,"connectorId":2,"status":"AVAILABLE"}]},
+              {"id":"spark:three","sourceId":"three","connectors":[
+                {"evseId":1,"connectorId":1,"status":"OCCUPIED","chargingFinished":true},
+                {"evseId":1,"connectorId":2,"status":"OCCUPIED","pending":true}]}
+            ]}]}""")
+        val site = PublicChargingSite("test","Кок-Жар",PublicNetwork.SPARK,null,null,
+            GeoPoint(42.0,74.0),emptyList(),"https://tesla.bosh.kg/",
+            listOf("one","two","three").map { PublicCharger(it,80,2,"spark:$it") })
+            .withLivePorts(parsePublicStationStatus(map, now))
+        assertEquals(listOf("one","two"), site.sparkRequests(now))
+        val details = mapOf(
+            "one" to parseSparkPercentages(JSONObject("""{"connectors":{
+                "1:1":{"percentage":89},"1:2":{"percentage":90}}}""")),
+            "two" to mapOf("1:1" to 99, "2:1" to 57, "1:2" to 80),
+            "three" to mapOf("1:1" to 11, "1:2" to 12),
+        )
+        val card = site.withSparkPercentages(details, now)
+        assertEquals(listOf(89,90,57,null,null,null), card.equipment.flatMap { it.ports }.map { it.percent })
+        assertEquals(markerStates(site.mapStation()), markerStates(card.mapStation()))
+        assertTrue(site.sparkRequests(now.plusSeconds(301)).isEmpty())
+        assertTrue(site.withSparkPercentages(details,now.plusSeconds(301)).equipment
+            .flatMap { it.ports }.all { it.percent == null })
+        assertEquals(mapOf("1:1" to 0, "1:2" to 100), parseSparkPercentages(JSONObject("""
+            {"connectors":{"1:1":{"percentage":0},"1:2":{"percentage":"100"},"2:1":{"percentage":null},
+                "2:2":{"percentage":103},"3:1":{"percentage":-1},"3:2":{"percentage":""}}}
+        """)))
+    }
+
+    @Test fun sparkOfflineOverridesStalePortStates() {
+        val data = JSONObject("""{
+          "meta":{"spark":{"source":"live","updatedAt":"2026-12-30T15:45:12Z"}},
+          "stations":[{"id":"spark:10958","active":false,"connectors":[
+            {"status":"AVAILABLE","available":false},{"status":"OCCUPIED","percentage":61}]},
+            {"id":"spark:b","blocked":true,"connectors":[{"status":"AVAILABLE"}]},
+            {"id":"spark:c","active":true,"connectors":[{"status":"AVAILABLE","available":false},
+            {"status":"AVAILABLE","available":true},{"status":"OCCUPIED","available":false}]}]
+        }""")
+        val result = parsePublicStationStatus(data, Instant.parse("2026-12-30T15:45:15Z"))
+        assertEquals(2, result.getValue("spark:10958").size)
+        assertTrue(result.getValue("spark:10958").all { it.state == "UNAVAILABLE" && it.percent == null })
+        assertEquals("UNAVAILABLE", result.getValue("spark:b").single().state)
+        assertEquals(listOf("UNAVAILABLE","AVAILABLE","OCCUPIED"), result.getValue("spark:c").map { it.state })
+    }
+
+    @Test fun sparkAndEvionSnapshotsKeepOnlyReportedCharge() {
+        val data = JSONObject("""{
+          "meta":{"spark":{"source":"snapshot","updatedAt":"2026-12-30T15:25:00Z"},
+                  "evion":{"source":"snapshot","updatedAt":"2026-12-30T15:25:00Z"}},
+          "stations":[{"id":"spark:a","connectors":[{"status":"OCCUPIED","percentage":null}]},
+                      {"id":"evion:b","connectors":[{"status":"UNKNOWN","ocppStatus":"Unavailable"},
+                      {"status":"CHARGING","percentage":72},{"status":"UNKNOWN"}]}]
+        }""")
+        val now = Instant.parse("2026-12-30T15:25:30Z")
+        val status = parsePublicStationStatus(data, now)
+        val spark = status.getValue("spark:a").single()
+        assertTrue(spark.snapshot && spark.state == "OCCUPIED" && spark.percent == null)
+        val evion = status.getValue("evion:b")
+        assertEquals(listOf("UNAVAILABLE", "CHARGING", "UNKNOWN"), evion.map { it.state })
+        assertEquals(72, evion[1].percent)
+        assertTrue(parsePublicStationStatus(data, now.plusSeconds(300)).isEmpty())
+    }
+
     @Test fun statusAcceptsFreshPortsAndUsesNeutralMarkersForStaleData() {
         val snapshot = JSONObject("""{
             "meta": {
@@ -79,12 +170,16 @@ class PublicStationDirectoryTest {
             ]}]}],
             "stations": [
                 {"id":"weway:old", "connectors":[{"status":"AVAILABLE"}]},
-                {"id":"charge24:catalog-only", "connectors":[{"status":"CHARGING","percentage":76}]}
+                {"id":"charge24:827", "connectors":[{"status":"CHARGING","percentage":76}]}
             ]
         }""")
         val now = Instant.parse("2026-12-27T09:02:00Z")
         val status = parsePublicStationStatus(snapshot, now)
-        assertEquals(setOf("spark:known"), status.keys)
+        assertEquals(setOf("spark:known", "charge24:827"), status.keys)
+        assertEquals(true, status.getValue("charge24:827").single().snapshot)
+        assertEquals(76, status.getValue("charge24:827").single().percent)
+        assertEquals(true, parsePublicStationStatus(snapshot, now.plusSeconds(241)).isEmpty())
+        assertEquals(60_000L, PUBLIC_STATUS_REFRESH_MS)
         assertEquals(listOf(null, 64), status.getValue("spark:known").map { it.percent })
         val port = snapshot.getJSONArray("sites").getJSONObject(0).getJSONArray("devices")
             .getJSONObject(0).getJSONArray("connectors").getJSONObject(1)

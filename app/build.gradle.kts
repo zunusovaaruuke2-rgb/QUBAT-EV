@@ -1,17 +1,18 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
 val mapsKey = providers.gradleProperty("MAPS_API_KEY").orElse(providers.environmentVariable("MAPS_API_KEY")).orElse("")
 val standaloneMap = providers.gradleProperty("qubatStandaloneMap").map(String::toBoolean).orElse(false).get()
+val previewMap = standaloneMap && providers.gradleProperty("qubatPreview").orNull == "true"
 android {
     namespace = "kg.qubat.ev"
     compileSdk = 35
     defaultConfig {
-        applicationId = if (standaloneMap) "kg.qubat.ev.map" else "kg.qubat.ev"
-        manifestPlaceholders["appLabel"] = if (standaloneMap) "QUBAT EV Карта" else "QUBAT EV"
-        manifestPlaceholders["chargeScheme"] = if (standaloneMap) "qubatev-map" else "qubatev"
+        applicationId = if (previewMap) "kg.qubat.ev.map.sparkcheck" else if (standaloneMap) "kg.qubat.ev.map" else "kg.qubat.ev"
+        manifestPlaceholders["appLabel"] = if (previewMap) "QUBAT EV 1.17.9" else if (standaloneMap) "QUBAT EV Карта" else "QUBAT EV"
+        manifestPlaceholders["chargeScheme"] = if (previewMap) "qubatev-map-test" else if (standaloneMap) "qubatev-map" else "qubatev"
         minSdk = 26
         targetSdk = 35
-        versionCode = 40
-        versionName = "1.17.4"
+        versionCode = 45
+        versionName = "1.17.9"
         manifestPlaceholders["mapsApiKey"] = mapsKey.get()
         buildConfigField("boolean", "MAPS_CONFIGURED", mapsKey.get().isNotBlank().toString())
         testInstrumentationRunner = "kg.qubat.ev.QubatAndroidTestRunner"

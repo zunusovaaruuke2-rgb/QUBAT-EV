@@ -27,7 +27,8 @@ import androidx.compose.ui.unit.sp
     onQuery:(String)->Unit,onCity: (String?)->Unit, onPower: (Int)->Unit, onStatus: (String?)->Unit,
     onLocate: ()->Unit, onDetail: (Station)->Unit, onConnector: (Station,Connector)->Unit,
     publicSites:Map<String,PublicChargingSite>?=null, onPublicFilters:(()->Unit)?=null,
-    publicRefreshing:Boolean=false, onPublicRefresh:()->Unit={}, onPublicMessage:(String)->Unit={},
+    onPublicCardChanged:(String?)->Unit={},
+    publicRefreshing:Boolean=false, statusReport:StatusResponse=StatusResponse(), onPublicRefresh:()->Unit={}, onPublicMessage:(String)->Unit={},
 ) {
     val context=androidx.compose.ui.platform.LocalContext.current
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -38,8 +39,11 @@ import androidx.compose.ui.unit.sp
     val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val selected=stations.firstOrNull {it.id==selectedId}
     val selectedPublicSite=selectedId?.let {publicSites?.get(it)}
-    LaunchedEffect(selectedPublicSite?.id) {
-        if(selectedPublicSite?.equipment?.any {it.liveId!=null}==true) onPublicRefresh()
+    DisposableEffect(selectedPublicSite?.id, selected?.id) {
+        val card = selectedPublicSite?.takeIf { selected != null }
+        onPublicCardChanged(card?.id)
+        if (card != null && card.equipment.any { it.liveId != null }) onPublicRefresh()
+        onDispose { onPublicCardChanged(null) }
     }
     BackHandler(enabled=selected!=null) {selectedId=null}
     Box(Modifier.fillMaxSize()) {
@@ -83,7 +87,7 @@ import androidx.compose.ui.unit.sp
                             PressIconButton(onClick={selectedId=null}) {AppIcon(Icons.Default.Close,"Закрыть карточку")}
                         }
                         key(selectedPublicSite.id) {
-                            PublicStationMapEquipment(selectedPublicSite,publicRefreshing,onPublicRefresh)
+                            PublicStationMapEquipment(selectedPublicSite,publicRefreshing,onPublicRefresh,statusReport)
                         }
                         PublicOperatorButton(selectedPublicSite,onPublicMessage)
                     }
